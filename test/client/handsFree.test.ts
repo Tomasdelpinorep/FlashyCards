@@ -72,6 +72,11 @@ describe('shouldAutoAdvance', () => {
     for (const v of ['typo', 'wrong', 'missing-article', 'wrong-article'] as const) expect(shouldAutoAdvance(true, v, true)).toBe(false)
     expect(shouldAutoAdvance(true, null, true)).toBe(false)
   })
+  it('also for an answer Auto mode showed by itself, whatever the verdict', () => {
+    expect(shouldAutoAdvance(true, null, true, true)).toBe(true)
+    expect(shouldAutoAdvance(false, null, true, true)).toBe(false)
+    expect(shouldAutoAdvance(true, null, false, true)).toBe(false)
+  })
 })
 
 describe('shouldAutoReveal', () => {

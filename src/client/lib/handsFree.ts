@@ -6,19 +6,27 @@
  */
 import { useSyncExternalStore } from 'react'
 import type { CheckResult } from '../../shared/answerCheck'
+import { DEFAULT_USER_SETTINGS, type UserSettings } from '../../shared/schemas'
 import type { UiLanguage } from '../../shared/languages'
 
 export const MIC_STORAGE_KEY = 'flashy.micOn.v1'
 export const AUTO_STORAGE_KEY = 'flashy.autoMode.v1'
 
-/** How long a correct card stays revealed in Auto mode before moving on by itself. */
-export const AUTO_ADVANCE_MS = 1000
-/** Auto mode: after the word has been read aloud, wait this long before moving on. */
-export const AUTO_AFTER_SPEECH_MS = 500
-/** ...but never wait for speech longer than this (some browsers never report its end). */
+/** Auto mode timings (user settings; defaults in DEFAULT_USER_SETTINGS). */
+export type AutoTimes = Pick<UserSettings, 'autoRevealMs' | 'autoReadMs' | 'autoAdvanceMs' | 'autoAfterSpeechMs'>
+
+export function autoTimes(s: Partial<UserSettings> | undefined): AutoTimes {
+  const d = DEFAULT_USER_SETTINGS
+  return {
+    autoRevealMs: s?.autoRevealMs ?? d.autoRevealMs,
+    autoReadMs: s?.autoReadMs ?? d.autoReadMs,
+    autoAdvanceMs: s?.autoAdvanceMs ?? d.autoAdvanceMs,
+    autoAfterSpeechMs: s?.autoAfterSpeechMs ?? d.autoAfterSpeechMs,
+  }
+}
+
+/** Auto mode never waits for speech longer than this (some browsers never report its end). */
 export const AUTO_SPEECH_MAX_MS = 8000
-/** In Auto mode, an unanswered card shows its answer after this long without typing or speech. */
-export const AUTO_REVEAL_MS = 10_000
 /** Consecutive recognitions that heard nothing before the mic switch turns itself off. */
 export const MIC_MAX_EMPTY = 3
 export const MIC_PAUSED = 'Mic paused — tap to resume'
@@ -90,9 +98,12 @@ export function micAfterEnd(emptyStreak: number, heard: boolean): { streak: numb
   return streak >= MIC_MAX_EMPTY ? { streak: 0, action: 'pause' } : { streak, action: 'retry' }
 }
 
-/** Auto mode moves on by itself only after a correct answer (a wrong one needs reading). */
-export function shouldAutoAdvance(auto: boolean, verdict: CheckResult['verdict'] | null, canGrade: boolean): boolean {
-  return auto && canGrade && verdict === 'correct'
+/**
+ * Auto mode moves on by itself after a correct answer, or after an answer it showed by itself
+ * (`byTimer`, once there was time to read it). A wrong answer or "Show answer" needs reading.
+ */
+export function shouldAutoAdvance(auto: boolean, verdict: CheckResult['verdict'] | null, canGrade: boolean, byTimer = false): boolean {
+  return auto && canGrade && (verdict === 'correct' || byTimer)
 }
 
 /** Auto mode shows the answer by itself on an unanswered card the learner can grade, while the page is visible. */

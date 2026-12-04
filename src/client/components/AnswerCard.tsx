@@ -9,11 +9,13 @@
  *   Hard / Good / Easy from the think and typing time against the per-device calibration
  *   (lib/answerTiming.ts), which the answer then updates. The card shows it ("Good · 2.1 s");
  *   "Change" opens the grade buttons, keys 1-4 override at any time, "I was right" means Good.
- * - Auto mode (Train only, `autoAdvance`): a correct card shows its grade for AUTO_ADVANCE_MS,
- *   then moves on with it by itself (if the word is being read aloud, only AUTO_AFTER_SPEECH_MS
- *   after it ends, at most AUTO_SPEECH_MAX_MS); any tap, key or "Change" on the card cancels that.
+ * - Auto mode (Train only, `autoAdvance`; timings `times`, user settings): a correct card shows
+ *   its grade for autoAdvanceMs, then moves on with it by itself (if the word is being read
+ *   aloud, only autoAfterSpeechMs after it ends, at most AUTO_SPEECH_MAX_MS); any tap, key or
+ *   "Change" on the card cancels that. An answer Auto mode showed by itself (autoRevealMs, below)
+ *   gets autoReadMs to be read, then moves on the same way with its grade (Again).
  *   Wrong, typo and "Show answer" cards wait for Enter / Next as usual. An unanswered card shows
- *   its answer by itself after AUTO_REVEAL_MS without typing or speech (a bar fills along "Show
+ *   its answer by itself after autoRevealMs without typing or speech (a bar fills along "Show
  *   answer"; any keystroke or speech restarts it; not counted while the page is hidden).
  * - Show the answer: "Show answer", Space (outside the answer box) or Alt+S (anywhere, desktop;
  *   e.code so Option+S on a Mac, which types "ß", works too).
@@ -31,7 +33,7 @@ import { isLanguageCode, LANGUAGES } from '../../shared/languages'
 import type { CardDTO } from '../../shared/schemas'
 import type { Grade } from '../../shared/srs'
 import { inputKind, loadCalibration, saveCalibration } from '../lib/answerTiming'
-import { AUTO_ADVANCE_MS, AUTO_AFTER_SPEECH_MS, AUTO_REVEAL_MS, AUTO_SPEECH_MAX_MS, shouldAutoAdvance, shouldAutoReveal } from '../lib/handsFree'
+import { AUTO_SPEECH_MAX_MS, autoTimes, shouldAutoAdvance, shouldAutoReveal, type AutoTimes } from '../lib/handsFree'
 import { speak, speechFinished, stopSpeaking } from '../lib/tts'
 import { AnswerInput, type AnswerResult } from './AnswerInput'
 import { AutoProgress, CardBack, CardFront, GradeButtons, GradeSummary, useGradeNames } from './StudyCard'
@@ -65,8 +67,6 @@ const M = messages(
   },
 )
 
-export { AUTO_ADVANCE_MS }
-
 /** Each half of the flip (front out, back in). */
 export const FLIP_HALF_MS = 220
 const flipAt = (deg: number) => ({ transform: `perspective(1200px) rotateY(${deg}deg)` })
@@ -75,7 +75,8 @@ function reducedMotion(): boolean {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
-type Revealed = { result: AnswerResult | null; grade: Grade }
+/** `byTimer`: Auto mode showed the answer by itself (no answer for autoRevealMs). */
+type Revealed = { result: AnswerResult | null; grade: Grade; byTimer: boolean }
 
 /** The automatic grade of a result; the calibration then learns from it. */
 function autoGrade(result: AnswerResult | null, answerText: string, lang: string, articleRequired: boolean): Grade {
@@ -114,6 +115,7 @@ export function AnswerCard({
   canGrade,
   autoplay,
   autoAdvance = false,
+  times: timesIn,
   onReveal,
   onDone,
 }: {
@@ -127,12 +129,15 @@ export function AnswerCard({
   autoplay: boolean
   /** Auto mode: move on by itself after a correct answer. */
   autoAdvance?: boolean
+  /** Auto mode timings (user settings); defaults when absent. */
+  times?: AutoTimes
   onReveal?: () => void
   onDone: (g: Grade) => void
 }) {
   const t = useT(M)
   const ui = useUiLang()
   const gradeNames = useGradeNames()
+  const times = timesIn ?? autoTimes(undefined)
   const [revealed, setRevealed] = useState<Revealed | null>(null)
   const [changing, setChanging] = useState(false)
   /** The learner interacted with the revealed card: no automatic move on. */
@@ -154,10 +159,10 @@ export function AnswerCard({
   const articleRequired = expected.isNoun && !!expected.article && isLanguageCode(lang) && LANGUAGES[lang].requireArticleForNouns
 
   const reveal = useCallback(
-    (result: AnswerResult | null) => {
+    (result: AnswerResult | null, byTimer = false) => {
       if (shownOnce.current) return
       shownOnce.current = true
-      setRevealed({ result, grade: autoGrade(result, result?.matched ?? expected.primary, lang, articleRequired) })
+      setRevealed({ result, grade: autoGrade(result, result?.matched ?? expected.primary, lang, articleRequired), byTimer })
       onReveal?.()
     },
     [onReveal, expected.primary, lang, articleRequired],
@@ -184,12 +189,13 @@ export function AnswerCard({
     return () => document.removeEventListener('visibilitychange', onVisibility)
   }, [])
 
-  // Auto mode: show the answer after AUTO_REVEAL_MS of no typing or speech (restarts on each).
+  // Auto mode: show the answer after autoRevealMs of no typing or speech (restarts on each).
+  const revealMs = times.autoRevealMs
   useEffect(() => {
     if (!autoRevealing) return
-    const t = setTimeout(() => revealRef.current(null), AUTO_REVEAL_MS)
+    const t = setTimeout(() => revealRef.current(null, true), revealMs)
     return () => clearTimeout(t)
-  }, [autoRevealing, activity])
+  }, [autoRevealing, activity, revealMs])
 
   // The flip, first half: the front turns away to edge-on, then the back replaces it.
   const isRevealed = !!revealed
@@ -227,34 +233,45 @@ export function AnswerCard({
     if (revealed) nextRef.current?.focus()
   }, [revealed])
 
-  const autoMoving = !!revealed && settled && !changing && !held && shouldAutoAdvance(autoAdvance, revealed.result?.verdict ?? null, canGrade)
+  const autoMoving =
+    !!revealed && settled && !changing && !held && shouldAutoAdvance(autoAdvance, revealed.result?.verdict ?? null, canGrade, revealed.byTimer)
+  /** How long the revealed card stays before Auto mode moves on (at least; speech can add to it). */
+  const autoWaitMs = revealed?.byTimer ? times.autoReadMs : times.autoAdvanceMs
+  const afterSpeechMs = times.autoAfterSpeechMs
 
   useEffect(() => {
     if (!autoMoving || !revealed) return
     const grade = revealed.grade
-    // Whichever is later: AUTO_ADVANCE_MS, or the end of the read-aloud word + AUTO_AFTER_SPEECH_MS.
+    // Whichever is later: autoWaitMs, or the end of the read-aloud word + autoAfterSpeechMs.
     let minDone = false
     let spoken = false
     let alive = true
     const go = () => alive && minDone && spoken && leave(grade)
     const timers = [
-      setTimeout(() => ((minDone = true), go()), AUTO_ADVANCE_MS),
+      setTimeout(() => ((minDone = true), go()), autoWaitMs),
       setTimeout(() => ((spoken = true), go()), AUTO_SPEECH_MAX_MS),
     ]
     void speechFinished().then(() => {
-      timers.push(setTimeout(() => ((spoken = true), go()), AUTO_AFTER_SPEECH_MS))
+      timers.push(setTimeout(() => ((spoken = true), go()), afterSpeechMs))
     })
-    // Any tap or key cancels it (a grade key or Next still moves on, by its own handler).
+    return () => {
+      alive = false
+      timers.forEach(clearTimeout)
+    }
+  }, [autoMoving, revealed, leave, autoWaitMs, afterSpeechMs])
+
+  // In Auto mode, any tap or key once the answer shows (even mid-flip) keeps the card on screen
+  // (a grade key or Next still moves on, by its own handler).
+  useEffect(() => {
+    if (!isRevealed || !autoAdvance || held) return
     const hold = () => setHeld(true)
     window.addEventListener('pointerdown', hold, true)
     window.addEventListener('keydown', hold, true)
     return () => {
-      alive = false
-      timers.forEach(clearTimeout)
       window.removeEventListener('pointerdown', hold, true)
       window.removeEventListener('keydown', hold, true)
     }
-  }, [autoMoving, revealed, leave])
+  }, [isRevealed, autoAdvance, held])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -347,7 +364,7 @@ export function AnswerCard({
             aria-keyshortcuts="Alt+S"
             onClick={() => reveal(null)}
           >
-            {autoRevealing && <AutoProgress key={activity} ms={AUTO_REVEAL_MS} testId="auto-reveal-progress" />}
+            {autoRevealing && <AutoProgress key={activity} ms={revealMs} testId="auto-reveal-progress" />}
             {t.showAnswer}
             {/* The shortcut hint only where there is a mouse (and so, usually, a keyboard). */}
             <span aria-hidden="true" className="ml-2 hidden text-xs font-normal pointer-fine:inline">{SHOW_ANSWER_KEY_LABEL}</span>
@@ -371,7 +388,7 @@ export function AnswerCard({
             <GradeSummary
               grade={revealed.grade}
               timeMs={timeMs}
-              autoMs={autoMoving ? AUTO_ADVANCE_MS : undefined}
+              autoMs={autoMoving ? autoWaitMs : undefined}
               disabled={!canGrade}
               onChange={() => setChanging(true)}
               onRight={canClaimRight ? () => leave(3) : undefined}

@@ -205,8 +205,9 @@ test.describe('hands-free', () => {
     await expect(auto).toHaveAttribute('aria-checked', 'true')
   })
 
-  test('Auto mode shows the answer after 10 s without typing; typing restarts the countdown', async ({ page, api, deck }) => {
+  test('Auto mode shows the answer after 10 s without typing (typing restarts it), then moves on after 3 s', async ({ page, api, deck }) => {
     await setup(page, api, deck.id)
+    const ratings = collectRatings(page)
     await page.goto('/train')
     await page.getByRole('switch', { name: 'Auto mode: move on by itself' }).click()
     const answer = page.getByLabel('Type the German word')
@@ -220,9 +221,44 @@ test.describe('hands-free', () => {
     await expect(verdict).toHaveCount(0)
     await expect(verdict).toContainText('The answer is', { timeout: 6000 })
     await expect(page.getByTestId('auto-reveal-progress')).toHaveCount(0)
-    // A shown answer waits for Enter, like "Show answer".
-    await page.waitForTimeout(1500)
+    // 3 s to read it, with the countdown bar, then on to the next card graded Again.
+    await expect(page.getByTestId('auto-progress')).toBeAttached()
+    await page.waitForTimeout(2000)
     await expect(verdict).toContainText('The answer is')
+    await expect(page.getByText(/ · 1 reviewed$/)).toBeVisible({ timeout: 3000 })
+    await expect.poll(() => ratings).toEqual([1])
+  })
+
+  test('Auto mode timings come from Settings; a tap keeps an auto-shown answer on screen', async ({ page, api, deck }) => {
+    await setup(page, api, deck.id)
+    await page.goto('/settings')
+    const reveal = page.getByLabel('Show the answer after')
+    await expect(reveal).toHaveValue('10')
+    await expect(page.getByLabel('Time to read a shown answer')).toHaveValue('3')
+    await reveal.fill('1')
+    await expect(page.getByText(/^With no answer typed or spoken.*\(3–60 s\)$/)).toBeVisible()
+    const form = page.locator('form').filter({ has: reveal })
+    await expect(form.getByRole('button', { name: 'Save' })).toBeDisabled()
+    await reveal.fill('3')
+    await page.getByLabel('Time to read a shown answer').fill('1,5')
+    await form.getByRole('button', { name: 'Save' }).click()
+    await expect(form.getByRole('button', { name: 'Saved' })).toBeVisible()
+    await expectAccessible(page, 'settings auto mode')
+    await page.reload()
+    await expect(page.getByLabel('Show the answer after')).toHaveValue('3')
+    await expect(page.getByLabel('Time to read a shown answer')).toHaveValue('1.5')
+
+    await page.goto('/train')
+    await page.getByRole('switch', { name: 'Auto mode: move on by itself' }).click()
+    const verdict = page.getByTestId('verdict')
+    await expect(verdict).toContainText('The answer is', { timeout: 5000 })
+    await expect(page.getByText(/ · 1 reviewed$/)).toBeVisible({ timeout: 3000 })
+    // Next card: shown after 3 s; a tap on the card keeps it there.
+    await expect(verdict).toContainText('The answer is', { timeout: 5000 })
+    await page.getByTestId('study-card').click()
+    await page.waitForTimeout(2500)
+    await expect(verdict).toContainText('The answer is')
+    await expect(page.getByText(/ · 1 reviewed$/)).toBeVisible()
   })
 
   test('Alt+S shows the answer from inside the answer box', async ({ page, api, deck }) => {

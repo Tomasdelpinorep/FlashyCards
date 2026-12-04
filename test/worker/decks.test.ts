@@ -57,6 +57,10 @@ describe('GET /api/me', () => {
       studyDirection: 'target-source',
       hideSentenceOnFront: false,
       uiLang: 'en',
+      autoRevealMs: 10_000,
+      autoReadMs: 3_000,
+      autoAdvanceMs: 1_000,
+      autoAfterSpeechMs: 500,
     })
   })
 })
@@ -79,9 +83,23 @@ describe('PATCH /api/me', () => {
     expect(user2.settings).toMatchObject({ studyDirection: 'mixed', theme: 'dark', ttsAutoplay: true })
   })
 
+  it('saves the Auto mode timings', async () => {
+    const { as } = setup()
+    await me(as, ALICE)
+    const res = await as(ALICE, '/api/me', { method: 'PATCH', body: { settings: { autoRevealMs: 15_000, autoReadMs: 2_500 } } })
+    expect(res.status).toBe(200)
+    expect((await me(as, ALICE)).user.settings).toMatchObject({ autoRevealMs: 15_000, autoReadMs: 2_500, autoAdvanceMs: 1_000 })
+  })
+
   it('rejects invalid bodies with 400', async () => {
     const { as } = setup()
-    const bad = [{ settings: { studyDirection: 'sideways' } }, { settings: { unknown: 1 } }, { foo: 1 }]
+    const bad = [
+      { settings: { studyDirection: 'sideways' } },
+      { settings: { unknown: 1 } },
+      { foo: 1 },
+      { settings: { autoRevealMs: 500 } }, // under the 3 s minimum
+      { settings: { autoAfterSpeechMs: 1.5 } }, // not whole ms
+    ]
     for (const body of bad) {
       const res = await as(ALICE, '/api/me', { method: 'PATCH', body })
       expect(res.status).toBe(400)

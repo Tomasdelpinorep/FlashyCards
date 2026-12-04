@@ -16,7 +16,7 @@ import { NoDecks } from '../components/NoDecks'
 import { AnswerCard } from '../components/AnswerCard'
 import { btnSecondary, card as cardClass, ErrorText, hideWhileTyping, muted, Screen } from '../components/ui'
 import { useCurrentDeck } from '../lib/deck'
-import { autoSwitch, useSwitch } from '../lib/handsFree'
+import { autoSwitch, autoTimes, useSwitch } from '../lib/handsFree'
 import { enqueueReview, useMe, useReviewQueue, useUpdateMe } from '../lib/queries'
 import { currentCard, gradeCard, startSession, type Session } from '../lib/session'
 import { stopSpeaking } from '../lib/tts'
@@ -219,6 +219,7 @@ export function Train() {
             canGrade={!!srs}
             autoplay={!!settings?.ttsAutoplay}
             autoAdvance={auto}
+            times={autoTimes(settings)}
             onReveal={onReveal}
             onDone={grade}
           />

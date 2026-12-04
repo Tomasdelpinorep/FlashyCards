@@ -62,8 +62,9 @@ test.describe('learn new', () => {
     const more = page.getByLabel('Words per “Learn more”')
     await expect(more).toHaveValue('5')
     await more.fill('2')
-    await page.getByRole('button', { name: 'Save' }).click()
-    await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible()
+    const form = page.locator('form').filter({ has: more })
+    await form.getByRole('button', { name: 'Save' }).click()
+    await expect(form.getByRole('button', { name: 'Saved' })).toBeVisible()
 
     await page.goto('/')
     await expect(page.getByRole('link', { name: 'Learn all · 5 new' })).toBeVisible()

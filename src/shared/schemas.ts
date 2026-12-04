@@ -12,6 +12,16 @@ export const LanguageCodeSchema = z.enum(LANGUAGE_CODES)
 export const StudyDirectionSchema = z.enum(['target-source', 'source-target', 'mixed'])
 export type StudyDirection = z.infer<typeof StudyDirectionSchema>
 
+/** Auto mode timings (Train), in ms; each with its allowed range (Settings, "Auto mode"). */
+export const AUTO_TIME_LIMITS = {
+  autoRevealMs: { min: 3_000, max: 60_000 },
+  autoReadMs: { min: 1_000, max: 30_000 },
+  autoAdvanceMs: { min: 500, max: 10_000 },
+  autoAfterSpeechMs: { min: 0, max: 5_000 },
+} as const
+export type AutoTimeKey = keyof typeof AUTO_TIME_LIMITS
+const autoMs = (k: AutoTimeKey) => z.number().int().min(AUTO_TIME_LIMITS[k].min).max(AUTO_TIME_LIMITS[k].max)
+
 export const UserSettingsSchema = z.object({
   theme: z.enum(['system', 'light', 'dark']),
   ttsAutoplay: z.boolean(),
@@ -19,6 +29,14 @@ export const UserSettingsSchema = z.object({
   hideSentenceOnFront: z.boolean(),
   /** The app language, also the source language of the user's decks (switching converts them). */
   uiLang: z.enum(UI_LANGUAGES),
+  /** Auto mode: an unanswered card shows its answer after this long without typing or speech. */
+  autoRevealMs: autoMs('autoRevealMs'),
+  /** Auto mode: after showing the answer by itself, time to read it before moving on. */
+  autoReadMs: autoMs('autoReadMs'),
+  /** Auto mode: a correct card moves on after this long. */
+  autoAdvanceMs: autoMs('autoAdvanceMs'),
+  /** Auto mode: pause after the word has been read aloud, before moving on. */
+  autoAfterSpeechMs: autoMs('autoAfterSpeechMs'),
 })
 export type UserSettings = z.infer<typeof UserSettingsSchema>
 
@@ -28,6 +46,10 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
   studyDirection: 'target-source',
   hideSentenceOnFront: false,
   uiLang: DEFAULT_UI_LANGUAGE,
+  autoRevealMs: 10_000,
+  autoReadMs: 3_000,
+  autoAdvanceMs: 1_000,
+  autoAfterSpeechMs: 500,
 }
 
 // ---------- deck settings ----------
