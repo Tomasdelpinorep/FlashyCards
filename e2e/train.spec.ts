@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, expectAccessible, test } from './fixtures'
+import { cardSettled, expect, expectAccessible, test } from './fixtures'
 
 /** The fake AI's en<->de pairs used here. */
 const DE: Record<string, string> = { dog: 'der Hund', cat: 'die Katze', house: 'das Haus' }
@@ -202,6 +202,7 @@ test.describe('train', () => {
     await showAnswer.click()
     await expect(page.getByTestId('auto-grade')).toHaveText('Again')
     await expect(page.getByRole('button', { name: 'I was right' })).toHaveCount(0)
+    await cardSettled(page)
     expect(await card.boundingBox()).toEqual(front.card)
     expect(await bottom(page.getByTestId('grade-summary'))).toBe(front.show)
     await shot('train-back')
@@ -212,10 +213,30 @@ test.describe('train', () => {
     await page.getByRole('button', { name: 'Show answer' }).click()
     await page.getByRole('button', { name: 'Change grade' }).click()
     const grades = page.getByRole('group', { name: 'How well did you know it?' })
+    await cardSettled(page)
     expect(await card.boundingBox()).toEqual(front.card)
     expect(await bottom(grades)).toBe(front.show)
     await grades.getByRole('button', { name: /Easy/ }).click()
     await expect.poll(() => ratings).toEqual([3, 4, 4])
     await expect.poll(async () => (await api.stats(deck.id)).reviewedToday).toBe(6)
+  })
+
+  test('the card flips 180° on reveal and the back leads with the meaning', async ({ page, api, deck, shot }) => {
+    const cards = await api.readyCards(deck.id, 'Hund')
+    await api.review(cards[0]!.id, 1)
+    await api.updateSettings({ studyDirection: 'target-source' })
+    await page.goto('/train')
+    const card = page.getByTestId('study-card')
+    await page.getByRole('button', { name: 'Show answer' }).click()
+    // Mid-flip: the card is turned (an animation is running on it).
+    expect(await card.evaluate((el) => el.getAnimations().length)).toBeGreaterThan(0)
+    await page.waitForTimeout(100)
+    await page.screenshot({ path: test.info().outputPath('mid-flip.png') })
+    await expect(page.getByTestId('back-translation')).toBeVisible()
+    await expect.poll(() => card.evaluate((el) => el.getAnimations().length)).toBe(0)
+    const size = (sel: string) => page.locator(sel).first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
+    expect(await size('[data-testid="back-translation"]')).toBeGreaterThan(await size('[data-testid="back-word"]'))
+    await shot('train-back-meaning-first')
+    await shot('train-back-meaning-first-dark', { dark: true })
   })
 })

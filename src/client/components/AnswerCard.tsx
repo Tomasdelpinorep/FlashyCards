@@ -16,10 +16,13 @@
  *   answer"; any keystroke or speech restarts it; not counted while the page is hidden).
  * - Show the answer: "Show answer", Space (outside the answer box) or Alt+S (anywhere, desktop;
  *   e.code so Option+S on a Mac, which types "ß", works too).
+ * - Flipping turns the card 180° from left to right (two halves of FLIP_HALF_MS: the front turns
+ *   away to edge-on, the back turns in); no animation with prefers-reduced-motion. Auto mode's
+ *   1 s starts once the back is showing.
  * The caller records the review in onDone, i.e. when leaving the card, so an override never
  * sends two reviews. Remount (key) per card.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { diffChars, expectedFor, verdictText } from '../../shared/answerCheck'
 import { answerPoints, effectiveCalibration, gradeFromTiming, typeParMs, updateCalibration } from '../../shared/answerTiming'
 import type { CardFaces, FaceDirection } from '../../shared/display'
@@ -62,6 +65,14 @@ const M = messages(
 )
 
 export { AUTO_ADVANCE_MS }
+
+/** Each half of the flip (front out, back in). */
+export const FLIP_HALF_MS = 220
+const flipAt = (deg: number) => ({ transform: `perspective(1200px) rotateY(${deg}deg)` })
+
+function reducedMotion(): boolean {
+  return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+}
 
 type Revealed = { result: AnswerResult | null; grade: Grade }
 
@@ -128,7 +139,11 @@ export function AnswerCard({
   /** Bumped on every keystroke / speech in the answer box: restarts the show-answer countdown. */
   const [activity, setActivity] = useState(0)
   const [visible, setVisible] = useState(() => typeof document === 'undefined' || !document.hidden)
+  /** The card shows its back (after the first half of the flip). */
+  const [flipped, setFlipped] = useState(false)
   const nextRef = useRef<HTMLButtonElement>(null)
+  const cardRef = useRef<HTMLElement>(null)
+  const flipOut = useRef<Animation | null>(null)
   const left = useRef(false)
   const shownOnce = useRef(false)
   const { expected, lang } = useMemo(() => expectedFor(card, direction, { sourceLang, targetLang }), [card, direction, sourceLang, targetLang])
@@ -174,12 +189,35 @@ export function AnswerCard({
     return () => clearTimeout(t)
   }, [autoRevealing, activity])
 
+  // The flip, first half: the front turns away to edge-on, then the back replaces it.
+  const isRevealed = !!revealed
+  useEffect(() => {
+    if (!isRevealed) return
+    const el = cardRef.current
+    if (!el || typeof el.animate !== 'function' || reducedMotion()) return setFlipped(true)
+    const a = el.animate([flipAt(0), flipAt(90)], { duration: FLIP_HALF_MS, easing: 'ease-in', fill: 'forwards' })
+    flipOut.current = a
+    a.onfinish = () => setFlipped(true)
+    return () => a.cancel()
+  }, [isRevealed])
+
+  // Second half, before paint so the front never shows again: the back turns in.
+  useLayoutEffect(() => {
+    if (!flipped) return
+    const el = cardRef.current
+    flipOut.current?.cancel()
+    flipOut.current = null
+    if (!el || typeof el.animate !== 'function' || reducedMotion()) return
+    const a = el.animate([flipAt(-90), flipAt(0)], { duration: FLIP_HALF_MS, easing: 'ease-out' })
+    return () => a.cancel()
+  }, [flipped])
+
   // Focus Next on reveal (so Enter moves on and screen readers land on the result).
   useEffect(() => {
     if (revealed) nextRef.current?.focus()
   }, [revealed])
 
-  const autoMoving = !!revealed && !changing && !held && shouldAutoAdvance(autoAdvance, revealed.result?.verdict ?? null, canGrade)
+  const autoMoving = !!revealed && flipped && !changing && !held && shouldAutoAdvance(autoAdvance, revealed.result?.verdict ?? null, canGrade)
 
   useEffect(() => {
     if (!autoMoving || !revealed) return
@@ -246,9 +284,9 @@ export function AnswerCard({
 
   return (
     <>
-      <section data-testid="study-card" aria-label={t.card} tabIndex={0} className={studyCard}>
+      <section ref={cardRef} data-testid="study-card" aria-label={t.card} tabIndex={0} className={studyCard}>
         <div className="my-auto flex flex-col gap-4">
-        {!revealed ? (
+        {!revealed || !flipped ? (
           <CardFront faces={faces} lang={targetLang} />
         ) : (
           <>

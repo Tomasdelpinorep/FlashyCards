@@ -194,7 +194,13 @@ export const test = base.extend<Fixtures>({
 })
 
 /** Fails on serious or critical axe violations (WCAG 2 A/AA rules plus best practices). */
+/** Waits for the study card's flip (AnswerCard) to finish, so measurements see it flat. */
+export async function cardSettled(page: Page) {
+  await page.waitForFunction(() => (document.querySelector('[data-testid="study-card"]')?.getAnimations().length ?? 0) === 0)
+}
+
 export async function expectAccessible(page: Page, label: string) {
+  await cardSettled(page)
   const results = await new AxeBuilder({ page }).analyze()
   const bad = results.violations
     .filter((v) => v.impact === 'serious' || v.impact === 'critical')

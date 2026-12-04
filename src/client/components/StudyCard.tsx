@@ -83,7 +83,7 @@ export function CardFront({ faces, lang }: { faces: CardFaces; lang: string }) {
   )
 }
 
-/** The full card: word with coloured article, forms, translation, sentences, "Also in your deck", Listen. */
+/** The full card: translation (largest), word with coloured article, forms, sentences, "Also in your deck", Listen. */
 export function CardBack({
   back,
   word,
@@ -99,13 +99,16 @@ export function CardBack({
   const t = useT(M)
   return (
     <>
+      {/* The meaning (the learner's language) leads; the word comes second, still clear. */}
+      <p data-testid="back-translation" className="text-4xl font-bold tracking-tight">
+        {back.translation}
+      </p>
       <div>
-        <p className="text-4xl font-semibold tracking-tight">
+        <p data-testid="back-word" className="text-2xl font-medium">
           <Word text={back.word} lang={lang} />
         </p>
         {back.forms && <p className={muted}>{back.forms}</p>}
       </div>
-      <p className="text-xl">{back.translation}</p>
       <div className="flex flex-col gap-1 border-t border-zinc-200 pt-3 dark:border-zinc-800">
         <Sentence text={back.exampleTarget} className="text-base" />
         <Sentence text={back.exampleSource} className={muted} />
