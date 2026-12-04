@@ -19,7 +19,7 @@
  *   e.code so Option+S on a Mac, which types "ß", works too).
  * - Flipping turns the card 180° from left to right (two halves of FLIP_HALF_MS: the front turns
  *   away to edge-on, the back turns in); no animation with prefers-reduced-motion. Auto mode's
- *   1 s starts once the back is showing.
+ *   1 s starts once the back has finished turning in, which is also when the word is read aloud.
  * The caller records the review in onDone, i.e. when leaving the card, so an override never
  * sends two reviews. Remount (key) per card.
  */
@@ -142,6 +142,8 @@ export function AnswerCard({
   const [visible, setVisible] = useState(() => typeof document === 'undefined' || !document.hidden)
   /** The card shows its back (after the first half of the flip). */
   const [flipped, setFlipped] = useState(false)
+  /** The back has finished turning in (the word is read aloud then). */
+  const [settled, setSettled] = useState(false)
   const nextRef = useRef<HTMLButtonElement>(null)
   const cardRef = useRef<HTMLElement>(null)
   const flipOut = useRef<Animation | null>(null)
@@ -157,9 +159,8 @@ export function AnswerCard({
       shownOnce.current = true
       setRevealed({ result, grade: autoGrade(result, result?.matched ?? expected.primary, lang, articleRequired) })
       onReveal?.()
-      if (autoplay) speak([faces.speech.word], ttsLang)
     },
-    [autoplay, faces.speech.word, ttsLang, onReveal, expected.primary, lang, articleRequired],
+    [onReveal, expected.primary, lang, articleRequired],
   )
 
   const leave = useCallback(
@@ -203,13 +204,21 @@ export function AnswerCard({
   }, [isRevealed])
 
   // Second half, before paint so the front never shows again: the back turns in.
+  // Once the back is still: read the word aloud (not during the flip and the keyboard closing,
+  // which made phones stutter), then let Auto mode count from there.
+  const onSettled = useRef(() => {})
+  onSettled.current = () => {
+    if (autoplay) speak([faces.speech.word], ttsLang)
+    setSettled(true)
+  }
   useLayoutEffect(() => {
     if (!flipped) return
     const el = cardRef.current
     flipOut.current?.cancel()
     flipOut.current = null
-    if (!el || typeof el.animate !== 'function' || reducedMotion()) return
+    if (!el || typeof el.animate !== 'function' || reducedMotion()) return onSettled.current()
     const a = el.animate([flipAt(-90), flipAt(0)], { duration: FLIP_HALF_MS, easing: 'ease-out' })
+    a.onfinish = () => onSettled.current()
     return () => a.cancel()
   }, [flipped])
 
@@ -218,7 +227,7 @@ export function AnswerCard({
     if (revealed) nextRef.current?.focus()
   }, [revealed])
 
-  const autoMoving = !!revealed && flipped && !changing && !held && shouldAutoAdvance(autoAdvance, revealed.result?.verdict ?? null, canGrade)
+  const autoMoving = !!revealed && settled && !changing && !held && shouldAutoAdvance(autoAdvance, revealed.result?.verdict ?? null, canGrade)
 
   useEffect(() => {
     if (!autoMoving || !revealed) return

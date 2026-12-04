@@ -241,8 +241,9 @@ test.describe('hands-free', () => {
     await api.updateSettings({ ttsAutoplay: true })
     // A fake speech engine with a German voice whose every utterance takes 3 s.
     await page.addInitScript(() => {
-      const w = window as unknown as { __spoken: string[] }
+      const w = window as unknown as { __spoken: string[]; __spokenMidFlip: number }
       w.__spoken = []
+      w.__spokenMidFlip = 0
       const voice = { lang: 'de-DE', name: 'Fake German', localService: true, default: true, voiceURI: 'fake-de' }
       let timer: ReturnType<typeof setTimeout> | null = null
       let current: { onend?: (() => void) | null; onerror?: (() => void) | null } | null = null
@@ -258,6 +259,7 @@ test.describe('hands-free', () => {
         },
         speak(u: { text: string; onend?: (() => void) | null }) {
           w.__spoken.push(u.text)
+          if (document.querySelector('[data-testid="study-card"]')?.getAnimations().length) w.__spokenMidFlip++
           current = u
           timer = setTimeout(() => {
             current = null
@@ -290,6 +292,8 @@ test.describe('hands-free', () => {
     await expect(page.getByTestId('verdict')).toHaveText('✓ Correct')
     await expect(page.getByText(/ · 1 reviewed$/)).toBeVisible({ timeout: 3000 })
     expect(await page.evaluate(() => (window as unknown as { __spoken: string[] }).__spoken.length)).toBeGreaterThan(0)
+    // Spoken once the card had finished flipping, not during it.
+    expect(await page.evaluate(() => (window as unknown as { __spokenMidFlip: number }).__spokenMidFlip)).toBe(0)
   })
 
   test('the Learn quick check has no Auto switch', async ({ page, api, deck }) => {
