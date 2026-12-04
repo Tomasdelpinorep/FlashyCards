@@ -10,7 +10,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { cardFaces, pickDirection, type FaceDirection } from '../../shared/display'
-import type { StudyDirection } from '../../shared/schemas'
+import { DEFAULT_USER_SETTINGS, type StudyDirection } from '../../shared/schemas'
 import { formatInterval, loadSrs, previewIntervals, type Grade, type Srs } from '../../shared/srs'
 import { NoDecks } from '../components/NoDecks'
 import { AnswerCard } from '../components/AnswerCard'
@@ -73,7 +73,7 @@ export function Train() {
   const settings = me.data?.user.settings
   const [mode, setMode] = useState<StudyDirection>(settings?.studyDirection ?? 'target-source')
   const [ahead, setAhead] = useState(false)
-  const query = useReviewQueue(deck?.id, ahead)
+  const query = useReviewQueue(deck?.id, ahead, settings?.trainSessionSize ?? DEFAULT_USER_SETTINGS.trainSessionSize)
   const [srs, setSrs] = useState<Srs | null>(null)
   const [srsError, setSrsError] = useState<unknown>(null)
   const [session, setSession] = useState<Session | null>(null)

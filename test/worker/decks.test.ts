@@ -61,6 +61,7 @@ describe('GET /api/me', () => {
       autoReadMs: 3_000,
       autoAdvanceMs: 1_000,
       autoAfterSpeechMs: 500,
+      trainSessionSize: 50,
     })
   })
 })

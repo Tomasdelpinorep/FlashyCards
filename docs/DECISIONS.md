@@ -915,3 +915,30 @@
   ~3 months), and it never offers an installed app.
 - e2e `install.spec.ts` fires a stand-in event (a test browser never gets the real one); the real
   dialog can only be checked on a device.
+
+## Train fills up with new words (2026-12)
+
+Problem: with a big import, Train only held words already studied, and new words only came in
+through Learn (10 a day + "Learn N more"). After the due words, "Practice anyway" returned the
+cards due *soonest*: the ones just graded Easy. Reviewing them days early barely moves them
+(FSRS sees almost no elapsed time), so the same known words kept coming back.
+
+- `GET /decks/:id/review?fill=1` (the app always sends it): after the due cards, any room left
+  under `limit` is filled with never-studied words from Learn (`state = 0 AND skip_learn = 0`),
+  oldest import first. They are quizzed straight away, with no intro, and **no daily limit**
+  (owner's choice: getting through a big import matters more). They still count in `newToday`.
+- `limit` is the user setting `trainSessionSize` (5–200, default 50).
+- `ahead=1` ("Practice anyway"): new words first, then studied cards by **weakest memory**:
+  `(now - last_review) / stability` descending (FSRS retrievability falls as it grows), not by
+  `due`.
+- Still one SELECT (the order is a CASE on the group), so the statement budget is unchanged.
+- Home's Train button says "Train · N due + M new".
+
+## Auto mode timings (2026-12)
+
+User settings in ms (so they follow the account): `autoRevealMs` 10 s (3–60), `autoReadMs` 3 s
+(1–30), `autoAdvanceMs` 1 s (0.5–10), `autoAfterSpeechMs` 0.5 s (0–5). The show-answer countdown
+pauses while typing or speaking (until 1.5 s after the last input) instead of starting over. An
+answer Auto showed by itself moves on after `autoReadMs` with its grade (Again). Moving on also
+waits for the read-aloud word to end (+`autoAfterSpeechMs`, at most 8 s), and the word is spoken
+once the flip has finished (speaking during the flip stuttered in desktop Chrome).

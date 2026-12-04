@@ -316,6 +316,39 @@ describe('GET /api/decks/:id/review', () => {
     expect((await queue(ctx, deck, '?ahead=1')).cards.map((c) => c.id)).toEqual([ids.Hund])
   })
 
+  it('fill=1 tops the session up with never-studied words from Learn, oldest first, after the due ones', async () => {
+    const ctx = setup()
+    const { deck, ids } = await readyDeck(ctx, 'Hund\nKatze\nHaus\nWasser\ngehen')
+    const now = Date.now()
+    makeReviewCard(ctx, ids.Hund!, now + 3 * DAY) // studied, not due: stays out
+    makeReviewCard(ctx, ids.gehen!, now - 60_000) // due: first
+    // Import order for the new ones (created_at), whatever their due.
+    const order = ['Katze', 'Haus', 'Wasser']
+    order.forEach((w, i) => ctx.sqlite.prepare('UPDATE cards SET created_at = ?, due = ? WHERE id = ?').run(1000 + i, now - i, ids[w]))
+
+    expect((await queue(ctx, deck)).cards.map((c) => c.id)).toEqual([ids.gehen]) // no fill: as before
+    expect((await queue(ctx, deck, '?fill=1')).cards.map((c) => c.id)).toEqual([ids.gehen, ids.Katze, ids.Haus, ids.Wasser])
+    expect((await queue(ctx, deck, '?fill=1&limit=2')).cards.map((c) => c.id)).toEqual([ids.gehen, ids.Katze])
+    expect((await queue(ctx, deck, '?fill=1&limit=200')).cards).toHaveLength(4)
+    expect((await ctx.as(ALICE, `/api/decks/${deck}/review?limit=201`)).status).toBe(400)
+  })
+
+  it('ahead=1 ("Practice anyway"): new words first, then the weakest memories, not the ones due soonest', async () => {
+    const ctx = setup()
+    const { deck, ids } = await readyDeck(ctx, 'Hund\nKatze\nHaus')
+    const now = Date.now()
+    const set = (id: string, lastReview: number, stability: number) =>
+      ctx.sqlite
+        .prepare('UPDATE cards SET state = 2, stability = ?, last_review = ?, due = ?, reps = 2 WHERE id = ?')
+        .run(stability, lastReview, lastReview + stability * DAY, id)
+    set(ids.Hund!, now - 1 * DAY, 8) // just got Easy: due in 7 days, the soonest, but well remembered
+    set(ids.Katze!, now - 20 * DAY, 30) // due in 10 days, but 20 of its 30 days have gone by
+    // Haus stays New (in Learn).
+
+    expect((await queue(ctx, deck, '?ahead=1')).cards.map((c) => c.id)).toEqual([ids.Katze, ids.Hund])
+    expect((await queue(ctx, deck, '?ahead=1&fill=1')).cards.map((c) => c.id)).toEqual([ids.Haus, ids.Katze, ids.Hund])
+  })
+
   it("404 for another user's deck", async () => {
     const ctx = setup()
     const { deck } = await readyDeck(ctx, 'Hund')

@@ -199,16 +199,16 @@ export function useUpdateMe() {
  * The cards to review (GET /decks/:id/review). Fetched once per session: no refetch on focus,
  * since the Train screen keeps its own in-memory queue.
  */
-export function useReviewQueue(deckId: string | undefined, ahead: boolean) {
+export function useReviewQueue(deckId: string | undefined, ahead: boolean, size: number) {
   return useQuery({
-    queryKey: keys.review(deckId ?? '', ahead),
+    queryKey: [...keys.review(deckId ?? '', ahead), size],
     enabled: !!deckId,
     staleTime: Infinity,
     gcTime: 0,
     refetchOnWindowFocus: false,
     queryFn: () =>
       unwrap<ReviewQueueResponse>(
-        api.decks[':id'].review.$get({ param: { id: deckId! }, query: { limit: '50', ...(ahead ? { ahead: '1' as const } : {}) } }),
+        api.decks[':id'].review.$get({ param: { id: deckId! }, query: { limit: String(size), fill: '1', ...(ahead ? { ahead: '1' as const } : {}) } }),
       ),
   })
 }

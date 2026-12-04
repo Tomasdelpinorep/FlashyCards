@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { CreateDeckForm } from '../components/CreateDeckForm'
-import { AUTO_TIME_LIMITS, LEARN_EXTRA_MAX, type AutoTimeKey, type DeckDTO, type UserSettings } from '../../shared/schemas'
+import { AUTO_TIME_LIMITS, LEARN_EXTRA_MAX, TRAIN_SESSION_LIMITS, type AutoTimeKey, type DeckDTO, type UserSettings } from '../../shared/schemas'
 import { btnPrimary, btnSecondary, btnSmall, card, ErrorText, input, muted, Screen } from '../components/ui'
 import { useCurrentDeck } from '../lib/deck'
 import { THEMES, useTheme } from '../lib/theme'
@@ -37,6 +37,9 @@ const M = messages(
       `How many new words “Learn ${n} more” adds after the daily limit or a finished session (1–${max}).`,
     saved: 'Saved',
     save: 'Save',
+    sessionSize: 'Cards per Train session',
+    sessionSizeHelp: (min: number, max: number) =>
+      `Due words come first; any room left is filled with new words you haven't learned yet (${min}–${max}).`,
     autoTitle: 'Auto mode',
     autoHelp: 'Timings for Auto (the switch at the top of Train), in seconds.',
     autoRevealMs: 'Show the answer after',
@@ -85,6 +88,9 @@ const M = messages(
       `Cuántas palabras nuevas añade “Aprender ${n} más” tras el límite diario o al terminar una sesión (1–${max}).`,
     saved: 'Guardado',
     save: 'Guardar',
+    sessionSize: 'Tarjetas por sesión de Repasar',
+    sessionSizeHelp: (min, max) =>
+      `Primero van las palabras pendientes; el espacio que quede se llena con palabras nuevas que aún no has aprendido (${min}–${max}).`,
     autoTitle: 'Modo Auto',
     autoHelp: 'Tiempos de Auto (el interruptor de arriba en Repasar), en segundos.',
     autoRevealMs: 'Mostrar la respuesta tras',
@@ -134,6 +140,8 @@ export function Settings() {
       </section>
 
       {me.data && <StudyToggles settings={me.data.user.settings} />}
+
+      {me.data && <SessionSizeForm settings={me.data.user.settings} />}
 
       {me.data && <AutoTimesForm settings={me.data.user.settings} />}
 
@@ -360,6 +368,49 @@ function ImportToTrainSwitch({ deck }: { deck: DeckDTO }) {
       </label>
       <ErrorText error={update.error} />
     </>
+  )
+}
+
+/** How many cards one Train session holds (user setting). */
+function SessionSizeForm({ settings }: { settings: UserSettings }) {
+  const t = useT(M)
+  const update = useUpdateMe()
+  const [value, setValue] = useState(String(settings.trainSessionSize))
+  const n = Number(value)
+  const { min, max } = TRAIN_SESSION_LIMITS
+  const valid = value.trim() !== '' && Number.isInteger(n) && n >= min && n <= max
+  const changed = valid && n !== settings.trainSessionSize
+  return (
+    <section className={card}>
+      <form
+        className="flex flex-col gap-2"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (changed) update.mutate({ settings: { trainSessionSize: n } })
+        }}
+      >
+        <label className="flex flex-col gap-1">
+          <span className="font-semibold">{t.sessionSize}</span>
+          <input
+            className={input}
+            type="number"
+            inputMode="numeric"
+            min={min}
+            max={max}
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            aria-describedby="session-size-help"
+          />
+        </label>
+        <p id="session-size-help" className={muted}>
+          {t.sessionSizeHelp(min, max)}
+        </p>
+        <button type="submit" className={btnSmall} disabled={!changed || update.isPending}>
+          {update.isPending ? t.saving : update.isSuccess && !changed ? t.saved : t.save}
+        </button>
+        <ErrorText error={update.error} />
+      </form>
+    </section>
   )
 }
 

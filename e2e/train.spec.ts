@@ -48,11 +48,21 @@ async function frontGerman(page: Page): Promise<string> {
 }
 
 test.describe('train', () => {
-  test('empty state when nothing has been studied', async ({ page, api, deck }) => {
-    await api.readyCards(deck.id, 'Hund')
+  test('empty state when there are no words', async ({ page }) => {
     await page.goto('/train')
     await expect(page.getByText('All done', { exact: true })).toBeVisible()
     await expect(page.getByText('Nothing to review yet. Words you study will show up here.')).toBeVisible()
+  })
+
+  test('a session fills up with new words from Learn, up to the session size', async ({ page, api, deck }) => {
+    await api.updateDeck(deck.id, { settings: { importToTrain: false } })
+    await api.readyCards(deck.id, 'Hund\nKatze\nHaus\nWasser\ngehen\nessen\ngroß')
+    await api.updateSettings({ trainSessionSize: 5 })
+    await page.goto('/')
+    await expect(page.getByRole('link', { name: 'Train · 0 due + 5 new' })).toBeVisible()
+    await page.goto('/train')
+    await expect(page.getByLabel(/^Type the (German word|English meaning)$/)).toBeVisible()
+    await expect(page.getByText(/^5 left/)).toBeVisible()
   })
 
   test('typed answers: correct flips without Enter, missing article, override', async ({ page, api, deck, shot }) => {

@@ -149,8 +149,11 @@ function HowToEn() {
         <p>
           The switch at the top sets the direction: the language you're learning first, your own language first, or Mixed. On the
           back of a card, <B>Listen</B> reads the word and sentence aloud, and <B>Pronunciation video</B> opens a YouTube search for
-          videos of a native speaker saying the word. When nothing is due you'll see <B>All done</B>, and{' '}
-          <B>Practice anyway</B> lets you review early.
+          videos of a native speaker saying the word. A session holds up to 50 cards (change it under{' '}
+          <B>Cards per Train session</B> in Settings): the words that are due come first, and any room left is filled with new
+          words you haven't learned yet, oldest first, so you work through a big import without waiting for Learn's daily limit.
+          When nothing is left you'll see <B>All done</B>, and <B>Practice anyway</B> starts another session: new words first, then
+          the words you're most likely to have forgotten (not the ones you just got right).
         </p>
         <p className={muted}>With a keyboard: Enter checks the answer and moves on with the app's grade, and 1 to 4 pick {Object.values(GRADE_LABELS).join(', ')}.</p>
       </Section>
@@ -367,8 +370,11 @@ function HowToEs() {
         <p>
           El interruptor de arriba elige la dirección: primero el idioma que aprendes, primero tu idioma, o Mezclado. En el reverso
           de una tarjeta, <B>Escuchar</B> lee en voz alta la palabra y la frase, y <B>Vídeo de pronunciación</B> abre una búsqueda en
-          YouTube de vídeos de un hablante nativo diciendo la palabra. Cuando no toca nada verás <B>Todo hecho</B>, y{' '}
-          <B>Practicar de todos modos</B> te deja repasar antes de tiempo.
+          YouTube de vídeos de un hablante nativo diciendo la palabra. Una sesión tiene hasta 50 tarjetas (cámbialo en{' '}
+          <B>Tarjetas por sesión de Repasar</B>, en Ajustes): primero van las palabras pendientes, y el espacio que quede se llena con
+          palabras nuevas que aún no has aprendido, empezando por las más antiguas, así avanzas por una importación grande sin esperar
+          al límite diario de Aprender. Cuando no queda nada verás <B>Todo hecho</B>, y <B>Practicar de todos modos</B> empieza otra
+          sesión: primero palabras nuevas y luego las que es más probable que hayas olvidado (no las que acabas de acertar).
         </p>
         <p className={muted}>
           Con teclado: Intro comprueba la respuesta y pasa a la siguiente con la nota de la app, y del 1 al 4 eligen{' '}

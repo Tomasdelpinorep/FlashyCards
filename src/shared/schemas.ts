@@ -12,6 +12,9 @@ export const LanguageCodeSchema = z.enum(LANGUAGE_CODES)
 export const StudyDirectionSchema = z.enum(['target-source', 'source-target', 'mixed'])
 export type StudyDirection = z.infer<typeof StudyDirectionSchema>
 
+/** Cards in one Train session (user setting `trainSessionSize`, GET /review `limit`). */
+export const TRAIN_SESSION_LIMITS = { min: 5, max: 200 } as const
+
 /** Auto mode timings (Train), in ms; each with its allowed range (Settings, "Auto mode"). */
 export const AUTO_TIME_LIMITS = {
   autoRevealMs: { min: 3_000, max: 60_000 },
@@ -37,6 +40,8 @@ export const UserSettingsSchema = z.object({
   autoAdvanceMs: autoMs('autoAdvanceMs'),
   /** Auto mode: pause after the word has been read aloud, before moving on. */
   autoAfterSpeechMs: autoMs('autoAfterSpeechMs'),
+  /** Cards in one Train session (due reviews first, then new words). */
+  trainSessionSize: z.number().int().min(TRAIN_SESSION_LIMITS.min).max(TRAIN_SESSION_LIMITS.max),
 })
 export type UserSettings = z.infer<typeof UserSettingsSchema>
 
@@ -50,6 +55,7 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
   autoReadMs: 3_000,
   autoAdvanceMs: 1_000,
   autoAfterSpeechMs: 500,
+  trainSessionSize: 50,
 }
 
 // ---------- deck settings ----------
@@ -237,8 +243,10 @@ export type ReviewInput = z.infer<typeof ReviewSchema>
 const TzOffsetSchema = z.coerce.number().int().min(-14 * 60).max(14 * 60)
 
 export const ReviewQueueQuerySchema = z.object({
-  limit: z.coerce.number().int().min(1).max(100).optional(),
+  limit: z.coerce.number().int().min(1).max(TRAIN_SESSION_LIMITS.max).optional(),
   ahead: z.enum(['0', '1']).optional(),
+  /** 1: fill the room left with never-studied words from Learn. */
+  fill: z.enum(['0', '1']).optional(),
 })
 export type ReviewQueueQuery = z.infer<typeof ReviewQueueQuerySchema>
 
