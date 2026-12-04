@@ -7,7 +7,7 @@ const OUTBOX_KEY = 'flashcards.outbox.v1'
 test.use({ allowConsole: [/ERR_INTERNET_DISCONNECTED|Failed to load resource|Failed to fetch/] })
 
 test.describe('offline', () => {
-  test('grades made offline wait in the outbox and are sent when back online', async ({ page, context, api, deck }) => {
+  test('grades made offline are kept and reach the server exactly once when back online', async ({ page, context, api, deck }) => {
     const cards = await api.readyCards(deck.id, 'Hund\nKatze\nHaus')
     for (const c of cards) await api.review(c.id, 1)
     const before = (await api.stats(deck.id)).reviewedToday
