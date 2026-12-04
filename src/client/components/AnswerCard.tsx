@@ -11,7 +11,11 @@
  *   "Change" opens the grade buttons, keys 1-4 override at any time, "I was right" means Good.
  * - Auto mode (Train only, `autoAdvance`): a correct card shows its grade for AUTO_ADVANCE_MS,
  *   then moves on with it by itself; any tap, key or "Change" on the card cancels that.
- *   Wrong, typo and "Show answer" cards wait for Enter / Next as usual.
+ *   Wrong, typo and "Show answer" cards wait for Enter / Next as usual. An unanswered card shows
+ *   its answer by itself after AUTO_REVEAL_MS without typing or speech (a bar fills along "Show
+ *   answer"; any keystroke or speech restarts it; not counted while the page is hidden).
+ * - Show the answer: "Show answer", Space (outside the answer box) or Alt+S (anywhere, desktop;
+ *   e.code so Option+S on a Mac, which types "ß", works too).
  * The caller records the review in onDone, i.e. when leaving the card, so an override never
  * sends two reviews. Remount (key) per card.
  */
@@ -23,10 +27,10 @@ import { isLanguageCode, LANGUAGES } from '../../shared/languages'
 import type { CardDTO } from '../../shared/schemas'
 import type { Grade } from '../../shared/srs'
 import { inputKind, loadCalibration, saveCalibration } from '../lib/answerTiming'
-import { AUTO_ADVANCE_MS, shouldAutoAdvance } from '../lib/handsFree'
+import { AUTO_ADVANCE_MS, AUTO_REVEAL_MS, shouldAutoAdvance, shouldAutoReveal } from '../lib/handsFree'
 import { speak, stopSpeaking } from '../lib/tts'
 import { AnswerInput, type AnswerResult } from './AnswerInput'
-import { CardBack, CardFront, GradeButtons, GradeSummary, useGradeNames } from './StudyCard'
+import { AutoProgress, CardBack, CardFront, GradeButtons, GradeSummary, useGradeNames } from './StudyCard'
 import { btnPrimary, btnSecondary, studyCard, studyFooter, studyFooterMinH } from './ui'
 import { messages, useT, useUiLang } from '../lib/i18n'
 
@@ -75,6 +79,14 @@ function autoGrade(result: AnswerResult | null, answerText: string, lang: string
   return grade
 }
 
+/** Alt+S / Option+S: show the answer (desktop shortcut; not AltGr, which is Ctrl+Alt on Windows). */
+function isShowAnswerKey(e: KeyboardEvent): boolean {
+  return e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.code === 'KeyS'
+}
+
+const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
+const SHOW_ANSWER_KEY_LABEL = IS_MAC ? '⌥S' : 'Alt+S'
+
 function isTyping(): boolean {
   const el = document.activeElement
   return el instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)
@@ -113,6 +125,9 @@ export function AnswerCard({
   const [changing, setChanging] = useState(false)
   /** The learner interacted with the revealed card: no automatic move on. */
   const [held, setHeld] = useState(false)
+  /** Bumped on every keystroke / speech in the answer box: restarts the show-answer countdown. */
+  const [activity, setActivity] = useState(0)
+  const [visible, setVisible] = useState(() => typeof document === 'undefined' || !document.hidden)
   const nextRef = useRef<HTMLButtonElement>(null)
   const left = useRef(false)
   const shownOnce = useRef(false)
@@ -141,6 +156,24 @@ export function AnswerCard({
     [canGrade, onDone],
   )
 
+  const autoRevealing = shouldAutoReveal(autoAdvance, !!revealed, canGrade, visible)
+  const revealRef = useRef(reveal)
+  revealRef.current = reveal
+  const onActivity = useCallback(() => setActivity((n) => n + 1), [])
+
+  useEffect(() => {
+    const onVisibility = () => setVisible(!document.hidden)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => document.removeEventListener('visibilitychange', onVisibility)
+  }, [])
+
+  // Auto mode: show the answer after AUTO_REVEAL_MS of no typing or speech (restarts on each).
+  useEffect(() => {
+    if (!autoRevealing) return
+    const t = setTimeout(() => revealRef.current(null), AUTO_REVEAL_MS)
+    return () => clearTimeout(t)
+  }, [autoRevealing, activity])
+
   // Focus Next on reveal (so Enter moves on and screen readers land on the result).
   useEffect(() => {
     if (revealed) nextRef.current?.focus()
@@ -165,8 +198,15 @@ export function AnswerCard({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.repeat) return
+      // Alt+S shows the answer even from inside the answer box (plain S would just type an s).
+      if (!revealed && isShowAnswerKey(e)) {
+        e.preventDefault()
+        reveal(null)
+        return
+      }
       // The answer box handles its own keys; an Enter that revealed the card is already handled.
-      if (e.defaultPrevented || e.repeat || isTyping()) return
+      if (isTyping()) return
       if (!revealed) {
         if (e.key === ' ' || e.code === 'Space') {
           e.preventDefault()
@@ -234,9 +274,23 @@ export function AnswerCard({
       <div className={`${studyFooter} ${studyFooterMinH}`}>
       {!revealed ? (
         <>
-          <AnswerInput expected={expected} lang={lang} kind={lang === targetLang ? 'word' : 'meaning'} onResult={reveal} />
-          <button type="button" className={btnSecondary} onClick={() => reveal(null)}>
+          <AnswerInput
+            expected={expected}
+            lang={lang}
+            kind={lang === targetLang ? 'word' : 'meaning'}
+            onResult={reveal}
+            onActivity={onActivity}
+          />
+          <button
+            type="button"
+            className={`${btnSecondary} relative overflow-hidden`}
+            aria-keyshortcuts="Alt+S"
+            onClick={() => reveal(null)}
+          >
+            {autoRevealing && <AutoProgress key={activity} ms={AUTO_REVEAL_MS} testId="auto-reveal-progress" />}
             {t.showAnswer}
+            {/* The shortcut hint only where there is a mouse (and so, usually, a keyboard). */}
+            <span aria-hidden="true" className="ml-2 hidden text-xs font-normal pointer-fine:inline">{SHOW_ANSWER_KEY_LABEL}</span>
           </button>
         </>
       ) : (

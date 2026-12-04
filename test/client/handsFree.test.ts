@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createSwitch, MIC_MAX_EMPTY, micAfterEnd, shouldAutoAdvance } from '../../src/client/lib/handsFree'
+import { createSwitch, MIC_MAX_EMPTY, micAfterEnd, shouldAutoAdvance, shouldAutoReveal } from '../../src/client/lib/handsFree'
 
 function memory(): Storage & { data: Map<string, string> } {
   const data = new Map<string, string>()
@@ -71,5 +71,15 @@ describe('shouldAutoAdvance', () => {
     expect(shouldAutoAdvance(true, 'correct', false)).toBe(false)
     for (const v of ['typo', 'wrong', 'missing-article', 'wrong-article'] as const) expect(shouldAutoAdvance(true, v, true)).toBe(false)
     expect(shouldAutoAdvance(true, null, true)).toBe(false)
+  })
+})
+
+describe('shouldAutoReveal', () => {
+  it('only on an unanswered, visible card with Auto on and grading ready', () => {
+    expect(shouldAutoReveal(true, false, true, true)).toBe(true)
+    expect(shouldAutoReveal(false, false, true, true)).toBe(false)
+    expect(shouldAutoReveal(true, true, true, true)).toBe(false)
+    expect(shouldAutoReveal(true, false, false, true)).toBe(false)
+    expect(shouldAutoReveal(true, false, true, false)).toBe(false)
   })
 })

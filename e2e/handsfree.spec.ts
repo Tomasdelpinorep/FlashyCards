@@ -205,6 +205,37 @@ test.describe('hands-free', () => {
     await expect(auto).toHaveAttribute('aria-checked', 'true')
   })
 
+  test('Auto mode shows the answer after 10 s without typing; typing restarts the countdown', async ({ page, api, deck }) => {
+    await setup(page, api, deck.id)
+    await page.goto('/train')
+    await page.getByRole('switch', { name: 'Auto mode: move on by itself' }).click()
+    const answer = page.getByLabel('Type the German word')
+    const verdict = page.getByTestId('verdict')
+    await expect(page.getByTestId('auto-reveal-progress')).toBeAttached()
+
+    // Typing at 6 s restarts it: still unanswered at 12 s, shown by ~16 s.
+    await page.waitForTimeout(6000)
+    await answer.pressSequentially('x')
+    await page.waitForTimeout(6000)
+    await expect(verdict).toHaveCount(0)
+    await expect(verdict).toContainText('The answer is', { timeout: 6000 })
+    await expect(page.getByTestId('auto-reveal-progress')).toHaveCount(0)
+    // A shown answer waits for Enter, like "Show answer".
+    await page.waitForTimeout(1500)
+    await expect(verdict).toContainText('The answer is')
+  })
+
+  test('Alt+S shows the answer from inside the answer box', async ({ page, api, deck }) => {
+    await setup(page, api, deck.id)
+    await page.goto('/train')
+    const answer = page.getByLabel('Type the German word')
+    await answer.pressSequentially('de')
+    await expect(answer).toBeFocused()
+    await page.keyboard.press('Alt+KeyS')
+    await expect(page.getByTestId('verdict')).toContainText('The answer is')
+    await expect(page.getByTestId('auto-reveal-progress')).toHaveCount(0)
+  })
+
   test('the Learn quick check has no Auto switch', async ({ page, api, deck }) => {
     await api.readyCards(deck.id, 'Hund')
     await page.goto('/learn')

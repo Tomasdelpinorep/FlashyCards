@@ -84,6 +84,7 @@ export function AnswerInput({
   lang,
   kind,
   onResult,
+  onActivity,
 }: {
   /** "word" (the target-language word) or "meaning" (its translation), for the label. */
   kind: 'word' | 'meaning'
@@ -92,6 +93,8 @@ export function AnswerInput({
   lang: string
   /** A result that should flip the card: a correct answer, or any answer submitted with Enter. */
   onResult: (r: AnswerResult) => void
+  /** The learner typed or started speaking (Auto mode restarts its show-answer countdown). */
+  onActivity?: () => void
 }) {
   const t = useT(M)
   const ui = useUiLang()
@@ -155,6 +158,7 @@ export function AnswerInput({
   /** `timer`: start the pause check (typing only; speech gets its check on the final result). */
   const change = (v: string, timer = true) => {
     if (v) markInput()
+    onActivity?.()
     setValue(v)
     setHint(null)
     if (pause.current) clearTimeout(pause.current)
@@ -195,6 +199,7 @@ export function AnswerInput({
       onSpeech: () => {
         if (cancelled) return
         markInput()
+        onActivity?.()
         setHearing(true)
       },
       onFinal: (all) => {

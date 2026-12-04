@@ -107,14 +107,16 @@ function HowToEn() {
         <p>
           Tap <B>Train</B> on Home to review the words that are due. Type the answer (or tap the microphone and say it; voice input
           works best in Chrome or Edge). A right
-          answer turns the card over by itself; otherwise press Enter, or tap <B>Show answer</B> if you don't know. Nouns need their
+          answer turns the card over by itself; otherwise press Enter, or tap <B>Show answer</B> if you don't know (on a
+          computer, <B>Alt+S</B> does the same, even while you're typing). Nouns need their
           article (<B>der Hund</B>, not just Hund). Capitals don't matter, and you can write ae, oe, ue and ss for ä, ö, ü and ß. One
           small typo in a longer word counts as <B>{GRADE_LABELS[2]}</B>.
         </p>
         <p>
           The microphone is a switch: while it's on, every new card listens by itself (it pauses after a few silent tries; tap it
           to resume). Turn on <B>Auto</B> at the top of Train and a right answer moves on to the next card after a second, so
-          with both on you can train hands-free; tap anything to stay on the card.
+          with both on you can train hands-free; tap anything to stay on the card. In Auto mode, a card you don't answer
+          shows its answer by itself after 10 seconds (a bar fills along Show answer; typing or speaking starts it again).
         </p>
         <p>
           The app grades a right answer by how long it took: the time before your first key (or before you start speaking), and

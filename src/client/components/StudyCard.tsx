@@ -253,8 +253,8 @@ export function GradeSummary({
   )
 }
 
-/** A bar filling over `ms` (Auto mode's countdown); absolutely placed, so nothing moves. */
-function AutoProgress({ ms }: { ms: number }) {
+/** A bar filling over `ms` (Auto mode's countdowns); absolutely placed, so nothing moves. */
+export function AutoProgress({ ms, testId = 'auto-progress' }: { ms: number; testId?: string }) {
   const ref = useRef<HTMLSpanElement>(null)
   useEffect(() => {
     const el = ref.current
@@ -265,7 +265,7 @@ function AutoProgress({ ms }: { ms: number }) {
   return (
     <span
       ref={ref}
-      data-testid="auto-progress"
+      data-testid={testId}
       aria-hidden="true"
       className="pointer-events-none absolute inset-x-0 bottom-0 h-1 origin-left scale-x-0 bg-current opacity-60"
     />

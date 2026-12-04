@@ -13,6 +13,8 @@ export const AUTO_STORAGE_KEY = 'flashy.autoMode.v1'
 
 /** How long a correct card stays revealed in Auto mode before moving on by itself. */
 export const AUTO_ADVANCE_MS = 1000
+/** In Auto mode, an unanswered card shows its answer after this long without typing or speech. */
+export const AUTO_REVEAL_MS = 10_000
 /** Consecutive recognitions that heard nothing before the mic switch turns itself off. */
 export const MIC_MAX_EMPTY = 3
 export const MIC_PAUSED = 'Mic paused — tap to resume'
@@ -87,4 +89,9 @@ export function micAfterEnd(emptyStreak: number, heard: boolean): { streak: numb
 /** Auto mode moves on by itself only after a correct answer (a wrong one needs reading). */
 export function shouldAutoAdvance(auto: boolean, verdict: CheckResult['verdict'] | null, canGrade: boolean): boolean {
   return auto && canGrade && verdict === 'correct'
+}
+
+/** Auto mode shows the answer by itself on an unanswered card the learner can grade, while the page is visible. */
+export function shouldAutoReveal(auto: boolean, revealed: boolean, canGrade: boolean, visible: boolean): boolean {
+  return auto && canGrade && !revealed && visible
 }
