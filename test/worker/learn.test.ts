@@ -144,7 +144,7 @@ describe('GET /api/decks/:id/learn', () => {
     expect((await learn(ctx, deck, '?extra=50')).cards).toHaveLength(6) // only 6 are ready
     expect((await learn(ctx, deck, '?extra=3&limit=2')).cards).toHaveLength(2)
     expect((await ctx.as(ALICE, `/api/decks/${deck}/learn?extra=0`)).status).toBe(400)
-    expect((await ctx.as(ALICE, `/api/decks/${deck}/learn?extra=51`)).status).toBe(400)
+    expect((await ctx.as(ALICE, `/api/decks/${deck}/learn?extra=201`)).status).toBe(400)
   })
 
   it('dailyNewLimit 0 gives nothing without extra', async () => {

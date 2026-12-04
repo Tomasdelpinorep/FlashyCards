@@ -10,7 +10,8 @@
  *   (lib/answerTiming.ts), which the answer then updates. The card shows it ("Good · 2.1 s");
  *   "Change" opens the grade buttons, keys 1-4 override at any time, "I was right" means Good.
  * - Auto mode (Train only, `autoAdvance`): a correct card shows its grade for AUTO_ADVANCE_MS,
- *   then moves on with it by itself; any tap, key or "Change" on the card cancels that.
+ *   then moves on with it by itself (if the word is being read aloud, only AUTO_AFTER_SPEECH_MS
+ *   after it ends, at most AUTO_SPEECH_MAX_MS); any tap, key or "Change" on the card cancels that.
  *   Wrong, typo and "Show answer" cards wait for Enter / Next as usual. An unanswered card shows
  *   its answer by itself after AUTO_REVEAL_MS without typing or speech (a bar fills along "Show
  *   answer"; any keystroke or speech restarts it; not counted while the page is hidden).
@@ -30,8 +31,8 @@ import { isLanguageCode, LANGUAGES } from '../../shared/languages'
 import type { CardDTO } from '../../shared/schemas'
 import type { Grade } from '../../shared/srs'
 import { inputKind, loadCalibration, saveCalibration } from '../lib/answerTiming'
-import { AUTO_ADVANCE_MS, AUTO_REVEAL_MS, shouldAutoAdvance, shouldAutoReveal } from '../lib/handsFree'
-import { speak, stopSpeaking } from '../lib/tts'
+import { AUTO_ADVANCE_MS, AUTO_AFTER_SPEECH_MS, AUTO_REVEAL_MS, AUTO_SPEECH_MAX_MS, shouldAutoAdvance, shouldAutoReveal } from '../lib/handsFree'
+import { speak, speechFinished, stopSpeaking } from '../lib/tts'
 import { AnswerInput, type AnswerResult } from './AnswerInput'
 import { AutoProgress, CardBack, CardFront, GradeButtons, GradeSummary, useGradeNames } from './StudyCard'
 import { btnPrimary, btnSecondary, studyCard, studyFooter, studyFooterMinH } from './ui'
@@ -222,13 +223,25 @@ export function AnswerCard({
   useEffect(() => {
     if (!autoMoving || !revealed) return
     const grade = revealed.grade
-    const t = setTimeout(() => leave(grade), AUTO_ADVANCE_MS)
+    // Whichever is later: AUTO_ADVANCE_MS, or the end of the read-aloud word + AUTO_AFTER_SPEECH_MS.
+    let minDone = false
+    let spoken = false
+    let alive = true
+    const go = () => alive && minDone && spoken && leave(grade)
+    const timers = [
+      setTimeout(() => ((minDone = true), go()), AUTO_ADVANCE_MS),
+      setTimeout(() => ((spoken = true), go()), AUTO_SPEECH_MAX_MS),
+    ]
+    void speechFinished().then(() => {
+      timers.push(setTimeout(() => ((spoken = true), go()), AUTO_AFTER_SPEECH_MS))
+    })
     // Any tap or key cancels it (a grade key or Next still moves on, by its own handler).
     const hold = () => setHeld(true)
     window.addEventListener('pointerdown', hold, true)
     window.addEventListener('keydown', hold, true)
     return () => {
-      clearTimeout(t)
+      alive = false
+      timers.forEach(clearTimeout)
       window.removeEventListener('pointerdown', hold, true)
       window.removeEventListener('keydown', hold, true)
     }

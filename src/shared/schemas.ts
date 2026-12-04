@@ -35,8 +35,13 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
 export const SentenceLevelSchema = z.enum(['A1-A2', 'B1-B2', 'C1-C2'])
 export type SentenceLevel = z.infer<typeof SentenceLevelSchema>
 
+/** How many cards `?extra=N` ("learn more anyway", "learn all") may add past the daily new limit. */
+export const LEARN_EXTRA_MAX = 200
+
 export const DeckSettingsSchema = z.object({
   dailyNewLimit: z.number().int().min(0).max(200),
+  /** "Learn N more": how many new words one tap adds past the daily limit. */
+  learnMoreStep: z.number().int().min(1).max(LEARN_EXTRA_MAX),
   sentenceLevel: SentenceLevelSchema,
   skipTopN: z.number().int().min(0).max(50_000),
   /** Imported words skip Learn and go straight to Train (cards.skip_learn). Off for decks made before it existed. */
@@ -45,7 +50,7 @@ export const DeckSettingsSchema = z.object({
 export type DeckSettings = z.infer<typeof DeckSettingsSchema>
 
 /** Fallbacks for settings missing from a stored deck: importToTrain is off, so older decks keep Learn. */
-export const DEFAULT_DECK_SETTINGS: DeckSettings = { dailyNewLimit: 10, sentenceLevel: 'A1-A2', skipTopN: 0, importToTrain: false }
+export const DEFAULT_DECK_SETTINGS: DeckSettings = { dailyNewLimit: 10, learnMoreStep: 5, sentenceLevel: 'A1-A2', skipTopN: 0, importToTrain: false }
 
 /** Settings of a deck created now: imported words go straight to Train. */
 export const NEW_DECK_SETTINGS: DeckSettings = { ...DEFAULT_DECK_SETTINGS, importToTrain: true }
@@ -217,15 +222,12 @@ export type ReviewQueueQuery = z.infer<typeof ReviewQueueQuerySchema>
 
 export const StatsQuerySchema = z.object({ tzOffset: TzOffsetSchema.optional() })
 
-/** How many cards `?extra=N` ("learn more anyway") may add past the daily new limit. */
-export const LEARN_EXTRA_MAX = 50
-
 /**
  * GET /decks/:id/learn. `limit` caps the page; the daily cap (dailyNewLimit - newToday) applies
  * unless `extra` is given, which returns up to `extra` New cards regardless of the cap.
  */
 export const LearnQuerySchema = z.object({
-  limit: z.coerce.number().int().min(1).max(100).optional(),
+  limit: z.coerce.number().int().min(1).max(LEARN_EXTRA_MAX).optional(),
   tzOffset: TzOffsetSchema.optional(),
   extra: z.coerce.number().int().min(1).max(LEARN_EXTRA_MAX).optional(),
 })

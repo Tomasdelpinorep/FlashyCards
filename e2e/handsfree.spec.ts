@@ -236,6 +236,62 @@ test.describe('hands-free', () => {
     await expect(page.getByTestId('auto-reveal-progress')).toHaveCount(0)
   })
 
+  test('Auto mode waits for the read-aloud word to finish, then 0.5 s, before moving on', async ({ page, api, deck }) => {
+    await setup(page, api, deck.id)
+    await api.updateSettings({ ttsAutoplay: true })
+    // A fake speech engine with a German voice whose every utterance takes 3 s.
+    await page.addInitScript(() => {
+      const w = window as unknown as { __spoken: string[] }
+      w.__spoken = []
+      const voice = { lang: 'de-DE', name: 'Fake German', localService: true, default: true, voiceURI: 'fake-de' }
+      let timer: ReturnType<typeof setTimeout> | null = null
+      let current: { onend?: (() => void) | null; onerror?: (() => void) | null } | null = null
+      const synth = {
+        speaking: false,
+        getVoices: () => [voice],
+        addEventListener: () => {},
+        cancel() {
+          if (timer) clearTimeout(timer)
+          const c = current
+          current = null
+          c?.onerror?.()
+        },
+        speak(u: { text: string; onend?: (() => void) | null }) {
+          w.__spoken.push(u.text)
+          current = u
+          timer = setTimeout(() => {
+            current = null
+            u.onend?.()
+          }, 3000)
+        },
+      }
+      Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true })
+      class Utt {
+        text: string
+        lang = ''
+        voice: unknown = null
+        rate = 1
+        onend: (() => void) | null = null
+        onerror: (() => void) | null = null
+        constructor(t: string) {
+          this.text = t
+        }
+      }
+      Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: Utt, configurable: true })
+    })
+    await page.goto('/train')
+    await page.getByRole('switch', { name: 'Auto mode: move on by itself' }).click()
+    const en = await frontEnglish(page)
+    await page.getByLabel('Type the German word').fill(DE[en]!)
+    await expect(page.getByTestId('verdict')).toHaveText('✓ Correct')
+    // Speech (from the reveal) ends at 3 s, so the card stays until 3.5 s; the 1 s minimum alone
+    // would have moved on long before.
+    await page.waitForTimeout(2000)
+    await expect(page.getByTestId('verdict')).toHaveText('✓ Correct')
+    await expect(page.getByText(/ · 1 reviewed$/)).toBeVisible({ timeout: 3000 })
+    expect(await page.evaluate(() => (window as unknown as { __spoken: string[] }).__spoken.length)).toBeGreaterThan(0)
+  })
+
   test('the Learn quick check has no Auto switch', async ({ page, api, deck }) => {
     await api.readyCards(deck.id, 'Hund')
     await page.goto('/learn')

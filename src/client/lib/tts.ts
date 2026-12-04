@@ -83,12 +83,25 @@ export function useHasVoice(lang: string): boolean {
   )
 }
 
-function speakNow(parts: readonly (string | null | undefined)[], lang: string): boolean {
+/** Resolves when the latest speak() has finished (or was cancelled / spoke nothing). */
+let speechEnd: Promise<void> = Promise.resolve()
+let endCurrent: (() => void) | null = null
+
+/**
+ * When the speech started by the latest speak() call has finished: Auto mode waits for it so a
+ * card doesn't move on mid-word. Already resolved when nothing was spoken or it was stopped.
+ */
+export function speechFinished(): Promise<void> {
+  return speechEnd
+}
+
+function speakNow(parts: readonly (string | null | undefined)[], lang: string, onEnd: () => void): boolean {
   const synth = window.speechSynthesis
   const voice = rankVoices(voices, lang)[0]
   // A known list without this language: stay silent rather than read it in another accent.
   if (!voice && voices.length > 0) return false
   synth.cancel()
+  let last: SpeechSynthesisUtterance | null = null
   for (const text of parts) {
     if (!text) continue
     const u = new SpeechSynthesisUtterance(text)
@@ -96,7 +109,12 @@ function speakNow(parts: readonly (string | null | undefined)[], lang: string): 
     if (voice) u.voice = voice
     u.rate = RATE
     synth.speak(u)
+    last = u
   }
+  if (last) {
+    last.onend = onEnd
+    last.onerror = onEnd
+  } else onEnd()
   return true
 }
 
@@ -108,11 +126,25 @@ function speakNow(parts: readonly (string | null | undefined)[], lang: string): 
 export function speak(parts: readonly (string | null | undefined)[], lang: string): Promise<boolean> {
   if (!ttsSupported()) return Promise.resolve(false)
   loadVoices()
+  endCurrent?.()
+  let ended = false
+  const end = () => {
+    if (ended) return
+    ended = true
+    if (endCurrent === end) endCurrent = null
+    resolveEnd()
+  }
+  let resolveEnd!: () => void
+  speechEnd = new Promise<void>((r) => (resolveEnd = r))
+  endCurrent = end
   const run = () => {
     try {
-      return speakNow(parts, lang)
+      const spoke = speakNow(parts, lang, end)
+      if (!spoke) end()
+      return spoke
     } catch {
       // Some browsers throw when speech is blocked; TTS is a nicety.
+      end()
       return false
     }
   }
@@ -121,6 +153,7 @@ export function speak(parts: readonly (string | null | undefined)[], lang: strin
 }
 
 export function stopSpeaking(): void {
+  endCurrent?.()
   if (!ttsSupported()) return
   try {
     window.speechSynthesis.cancel()

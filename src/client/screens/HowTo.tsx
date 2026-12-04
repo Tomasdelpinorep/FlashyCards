@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { MAX_IMPORT_ROWS } from '../../shared/parseImport'
 import { GRADE_LABELS } from '../../shared/srs'
-import { LEARN_GROUP_SIZE, LEARN_MORE_STEP } from '../lib/learnSession'
+import { LEARN_GROUP_SIZE } from '../lib/learnSession'
 import { messages, useT, useUiLang } from '../lib/i18n'
 import { card, muted, Screen } from '../components/ui'
 
@@ -99,7 +99,9 @@ function HowToEn() {
         </p>
         <p>
           There's a daily limit for new words so reviews don't pile up. When you reach it, Home says <B>Daily limit reached</B>; you can
-          still tap <B>Learn {LEARN_MORE_STEP} more</B> if you want to.
+          still tap <B>Learn 5 more</B> if you want to (choose how many under <B>Words per “Learn more”</B> in Settings), or{' '}
+          <B>Learn all</B> to take every new word that's ready (up to 200 at once). Both are also offered when you finish a
+          session.
         </p>
       </Section>
 
@@ -114,7 +116,7 @@ function HowToEn() {
         </p>
         <p>
           The microphone is a switch: while it's on, every new card listens by itself (it pauses after a few silent tries; tap it
-          to resume). Turn on <B>Auto</B> at the top of Train and a right answer moves on to the next card after a second, so
+          to resume). Turn on <B>Auto</B> at the top of Train and a right answer moves on to the next card after a second (or half a second after the word has been read aloud), so
           with both on you can train hands-free; tap anything to stay on the card. In Auto mode, a card you don't answer
           shows its answer by itself after 10 seconds (a bar fills along Show answer; typing or speaking starts it again).
         </p>
@@ -312,7 +314,9 @@ function HowToEs() {
         </p>
         <p>
           Hay un límite diario de palabras nuevas para que no se acumulen los repasos. Cuando llegas a él, Inicio dice{' '}
-          <B>Límite diario alcanzado</B>; aun así puedes tocar <B>Aprender {LEARN_MORE_STEP} más</B> si quieres.
+          <B>Límite diario alcanzado</B>; aun así puedes tocar <B>Aprender 5 más</B> si quieres (elige cuántas en{' '}
+          <B>Palabras por “Aprender más”</B> en Ajustes), o <B>Aprender todas</B> para coger todas las palabras nuevas listas (hasta
+          200 de una vez). Las dos opciones también aparecen al terminar una sesión.
         </p>
       </Section>
 
@@ -320,15 +324,16 @@ function HowToEs() {
         <p>
           Toca <B>Repasar</B> en Inicio para repasar las palabras que tocan hoy. Escribe la respuesta (o toca el micrófono y dila; la
           entrada por voz funciona mejor en Chrome o Edge). Si aciertas, la tarjeta se da la vuelta sola; si no, pulsa Intro, o toca{' '}
-          <B>Ver respuesta</B> si no la sabes. Los sustantivos necesitan su artículo (<B>der Hund</B>, no solo Hund). Las mayúsculas
+          <B>Ver respuesta</B> si no la sabes (en un ordenador, <B>Alt+S</B> hace lo mismo, incluso mientras escribes). Los sustantivos necesitan su artículo (<B>der Hund</B>, no solo Hund). Las mayúsculas
           no importan, y puedes escribir ae, oe, ue y ss en lugar de ä, ö, ü y ß. Una pequeña errata en una palabra larga cuenta como{' '}
           <B>{GRADE_LABELS_ES[2]}</B>.
         </p>
         <p>
           El micrófono es un interruptor: mientras está encendido, cada tarjeta nueva escucha sola (se pausa después de unos cuantos
           intentos en silencio; tócalo para seguir). Activa <B>Auto</B> arriba en Repasar y, al acertar, pasarás a la siguiente
-          tarjeta al cabo de un segundo; con los dos activados puedes repasar sin manos. Toca cualquier cosa para quedarte en la
-          tarjeta.
+          tarjeta al cabo de un segundo (o medio segundo después de que se lea la palabra en voz alta); con los dos activados puedes
+          repasar sin manos. Toca cualquier cosa para quedarte en la tarjeta. En modo Auto, una tarjeta que no contestas muestra su
+          respuesta sola a los 10 segundos (una barra se llena en Ver respuesta; escribir o hablar la reinicia).
         </p>
         <p>
           La app pone nota a una respuesta correcta según lo que tardaste: el tiempo hasta tu primera tecla (o hasta que empiezas a

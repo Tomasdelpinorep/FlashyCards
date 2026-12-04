@@ -48,6 +48,46 @@ test.describe('learn new', () => {
     await expect.poll(async () => (await api.stats(deck.id)).new).toBe(0)
   })
 
+  test('"Learn N more" follows the deck setting; "Learn all" takes every ready word and is disabled when none are left', async ({
+    page,
+    api,
+    deck,
+    shot,
+  }) => {
+    await api.updateDeck(deck.id, { settings: { dailyNewLimit: 1 } })
+    await api.readyCards(deck.id, 'Hund\nKatze\nHaus\nWasser\ngehen')
+
+    // The setting, in Settings.
+    await page.goto('/settings')
+    const more = page.getByLabel('Words per “Learn more”')
+    await expect(more).toHaveValue('5')
+    await more.fill('2')
+    await page.getByRole('button', { name: 'Save' }).click()
+    await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible()
+
+    await page.goto('/')
+    await expect(page.getByRole('link', { name: 'Learn all · 5 new' })).toBeVisible()
+    await page.getByRole('link', { name: /Learn new · 5 ready/ }).click()
+    await learnAll(page)
+    // "Nice work" offers more: the setting's 2, and all 4 left.
+    const done = page.getByRole('status').filter({ hasText: 'Nice work' })
+    await expect(done).toContainText('1 word learned')
+    await expect(done.getByRole('button', { name: 'Learn all · 4' })).toBeEnabled()
+    await shot('learn-summary-more')
+    await done.getByRole('button', { name: 'Learn 2 more' }).click()
+    await learnAll(page)
+    await expect(page.getByRole('status').filter({ hasText: 'Nice work' })).toContainText('2 words learned')
+    await page.getByRole('button', { name: 'Learn all · 2' }).click()
+    await learnAll(page)
+    await expect.poll(async () => (await api.stats(deck.id)).new).toBe(0)
+    // Nothing left: both disabled, here and on Home.
+    await expect(page.getByRole('button', { name: 'Learn all · 0' })).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Learn 2 more' })).toBeDisabled()
+    await page.goto('/')
+    await expect(page.getByRole('link', { name: 'Learn all · 0 new' })).toHaveAttribute('aria-disabled', 'true')
+    await expectAccessible(page, 'home learn all disabled')
+  })
+
   test('intro steps with the arrow keys, back to the previous card, typed quick check', async ({ page, api, deck, shot }) => {
     await api.readyCards(deck.id, 'Hund\nKatze')
     await page.goto('/learn')

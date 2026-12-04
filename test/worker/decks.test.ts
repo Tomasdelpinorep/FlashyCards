@@ -22,7 +22,7 @@ describe('GET /api/me', () => {
       name: 'German',
       sourceLang: 'en',
       targetLang: 'de',
-      settings: { dailyNewLimit: 10, sentenceLevel: 'A1-A2', skipTopN: 0 },
+      settings: { dailyNewLimit: 10, learnMoreStep: 5, sentenceLevel: 'A1-A2', skipTopN: 0 },
     })
     const second = await me(as, ALICE)
     expect(second.decks.map((d) => d.id)).toEqual(first.decks.map((d) => d.id))
@@ -105,18 +105,18 @@ describe('deck CRUD', () => {
       name: 'Spanish',
       sourceLang: 'en',
       targetLang: 'es',
-      settings: { dailyNewLimit: 5, sentenceLevel: 'A1-A2', skipTopN: 0 },
+      settings: { dailyNewLimit: 5, learnMoreStep: 5, sentenceLevel: 'A1-A2', skipTopN: 0 },
     })
 
     const renamed = await as(ALICE, `/api/decks/${deck.id}`, { method: 'PATCH', body: { name: 'Espanol' } })
     expect(renamed.status).toBe(200)
     expect(((await renamed.json()) as { deck: DeckDTO }).deck.name).toBe('Espanol')
 
-    const tuned = await as(ALICE, `/api/decks/${deck.id}`, { method: 'PATCH', body: { settings: { skipTopN: 100 } } })
+    const tuned = await as(ALICE, `/api/decks/${deck.id}`, { method: 'PATCH', body: { settings: { skipTopN: 100, learnMoreStep: 12 } } })
     expect(tuned.status).toBe(200)
     expect(((await tuned.json()) as { deck: DeckDTO }).deck).toMatchObject({
       name: 'Espanol',
-      settings: { dailyNewLimit: 5, sentenceLevel: 'A1-A2', skipTopN: 100 },
+      settings: { dailyNewLimit: 5, learnMoreStep: 12, sentenceLevel: 'A1-A2', skipTopN: 100 },
     })
 
     const deleted = await as(ALICE, `/api/decks/${deck.id}`, { method: 'DELETE' })

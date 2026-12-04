@@ -17,13 +17,15 @@
  * drains first). New cards still New on the server come back through /learn, and cards this
  * session left mid-step come back from /review as `carried` (see Learn.tsx).
  */
-import type { CardDTO } from '../../shared/schemas'
+import { LEARN_EXTRA_MAX, type CardDTO } from '../../shared/schemas'
 import { CardState, type Grade, type SrsFields } from '../../shared/srs'
 import { currentCard, gradeCard, startSession, type Session } from './session'
 
 export const LEARN_GROUP_SIZE = 5
-/** "Learn 5 more" (GET /learn?extra=5) once the daily new limit is reached. */
-export const LEARN_MORE_STEP = 5
+/** "Learn all": every ready new word (GET /learn?extra=N), up to what one session can hold. */
+export function learnAllCount(readyNew: number): number {
+  return Math.max(0, Math.min(readyNew, LEARN_EXTRA_MAX))
+}
 
 export type LearnSession = {
   /** New cards not yet introduced, in server order. */

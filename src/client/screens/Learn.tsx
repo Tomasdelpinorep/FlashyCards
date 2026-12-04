@@ -13,7 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { cardFaces, introFaces, pickDirection, type FaceDirection } from '../../shared/display'
 import { isLanguageCode, LANGUAGES } from '../../shared/languages'
-import { LEARN_EXTRA_MAX, type LearnQueueResponse, type ReviewInput } from '../../shared/schemas'
+import { DEFAULT_DECK_SETTINGS, LEARN_EXTRA_MAX, type LearnQueueResponse, type ReviewInput } from '../../shared/schemas'
 import { loadSrs, previewIntervals, type Grade, type Srs } from '../../shared/srs'
 import { NoDecks } from '../components/NoDecks'
 import { AnswerCard } from '../components/AnswerCard'
@@ -25,7 +25,7 @@ import {
   clearResume,
   gotIt,
   gradeCheck,
-  LEARN_MORE_STEP,
+  learnAllCount,
   learnStep,
   loadResume,
   remainingCount,
@@ -69,6 +69,7 @@ const M = messages(
     limit: 'Daily limit reached',
     newToday: (n: number, ready: number) => `${n} new ${words(n)} today · ${ready} ready`,
     learnMore: (n: number) => `Learn ${n} more`,
+    learnAll: (n: number) => `Learn all · ${n}`,
     trainInstead: 'Train instead',
   },
   {
@@ -97,6 +98,7 @@ const M = messages(
     limit: 'Límite diario alcanzado',
     newToday: (n, ready) => `${n} ${palabras(n)} ${n === 1 ? 'nueva' : 'nuevas'} hoy · ${ready} ${ready === 1 ? 'lista' : 'listas'}`,
     learnMore: (n) => `Aprender ${n} más`,
+    learnAll: (n) => `Aprender todas · ${n}`,
     trainInstead: 'Repasar en su lugar',
   },
 )
@@ -319,12 +321,17 @@ export function Learn() {
     return () => window.removeEventListener('keydown', onKey)
   }, [step?.kind, introNext, introBack])
 
-  const learnMore = () => {
+  /** Start a new session of `n` more new words, past the daily limit ("Learn N more", "Learn all"). */
+  const learnMore = (n: number) => {
+    if (n < 1) return
     clearResume(sessionStore())
     setSession(null)
-    if (extra === LEARN_MORE_STEP) void query.refetch()
-    else setParams({ extra: String(LEARN_MORE_STEP) })
+    if (extra === n) void query.refetch()
+    else setParams({ extra: String(n) })
   }
+  const moreStep = deck?.settings.learnMoreStep ?? DEFAULT_DECK_SETTINGS.learnMoreStep
+  /** Ready new words left now (stats refresh when the session ends). */
+  const readyNew = stats.data?.new ?? 0
 
   if (!deck) {
     return (
@@ -447,6 +454,7 @@ export function Learn() {
           <Link to="/train" className={btnPrimary}>
             {t.trainNow}
           </Link>
+          <LearnMoreButtons step={moreStep} readyNew={readyNew} onLearnMore={learnMore} />
           <Link to="/" className={btnSecondary}>
             {t.home}
           </Link>
@@ -454,13 +462,41 @@ export function Learn() {
       )}
 
       {session && done && studied === 0 && query.data && (
-        <Empty info={query.data} pending={stats.data?.pending ?? 0} onLearnMore={learnMore} />
+        <Empty info={query.data} pending={stats.data?.pending ?? 0} step={moreStep} readyNew={readyNew} onLearnMore={learnMore} />
       )}
     </Screen>
   )
 }
 
-function Empty({ info, pending, onLearnMore }: { info: LearnQueueResponse; pending: number; onLearnMore: () => void }) {
+/** "Learn N more" (the deck's step) and "Learn all", both disabled when no new word is ready. */
+function LearnMoreButtons({ step, readyNew, onLearnMore }: { step: number; readyNew: number; onLearnMore: (n: number) => void }) {
+  const t = useT(M)
+  const all = learnAllCount(readyNew)
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      <button type="button" className={btnSecondary} disabled={readyNew === 0} onClick={() => onLearnMore(Math.min(step, readyNew))}>
+        {t.learnMore(step)}
+      </button>
+      <button type="button" className={btnSecondary} disabled={all === 0} onClick={() => onLearnMore(all)}>
+        {t.learnAll(all)}
+      </button>
+    </div>
+  )
+}
+
+function Empty({
+  info,
+  pending,
+  step,
+  readyNew,
+  onLearnMore,
+}: {
+  info: LearnQueueResponse
+  pending: number
+  step: number
+  readyNew: number
+  onLearnMore: (n: number) => void
+}) {
   const t = useT(M)
   if (info.readyNewTotal === 0 || info.remainingToday > 0) {
     return (
@@ -480,8 +516,11 @@ function Empty({ info, pending, onLearnMore }: { info: LearnQueueResponse; pendi
     <section className={`${cardClass} flex flex-col gap-3 text-center`}>
       <p className="text-xl font-semibold">{t.limit}</p>
       <p className={muted}>{t.newToday(info.newToday, info.readyNewTotal)}</p>
-      <button type="button" className={btnPrimary} onClick={onLearnMore}>
-        {t.learnMore(LEARN_MORE_STEP)}
+      <button type="button" className={btnPrimary} onClick={() => onLearnMore(step)}>
+        {t.learnMore(step)}
+      </button>
+      <button type="button" className={btnSecondary} onClick={() => onLearnMore(learnAllCount(readyNew || info.readyNewTotal))}>
+        {t.learnAll(learnAllCount(readyNew || info.readyNewTotal))}
       </button>
       <Link to="/train" className={btnSecondary}>
         {t.trainInstead}

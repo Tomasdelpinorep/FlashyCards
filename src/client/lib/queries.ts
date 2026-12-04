@@ -240,7 +240,7 @@ export function useLearnQueue(deckId: string | undefined, extra: number | undefi
       return unwrap<LearnQueueResponse>(
         api.decks[':id'].learn.$get({
           param: { id: deckId! },
-          query: { limit: '50', tzOffset: String(new Date().getTimezoneOffset()), ...(extra ? { extra: String(extra) } : {}) },
+          query: { limit: String(Math.max(50, extra ?? 0)), tzOffset: String(new Date().getTimezoneOffset()), ...(extra ? { extra: String(extra) } : {}) },
         }),
       )
     },

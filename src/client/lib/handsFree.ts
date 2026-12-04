@@ -13,6 +13,10 @@ export const AUTO_STORAGE_KEY = 'flashy.autoMode.v1'
 
 /** How long a correct card stays revealed in Auto mode before moving on by itself. */
 export const AUTO_ADVANCE_MS = 1000
+/** Auto mode: after the word has been read aloud, wait this long before moving on. */
+export const AUTO_AFTER_SPEECH_MS = 500
+/** ...but never wait for speech longer than this (some browsers never report its end). */
+export const AUTO_SPEECH_MAX_MS = 8000
 /** In Auto mode, an unanswered card shows its answer after this long without typing or speech. */
 export const AUTO_REVEAL_MS = 10_000
 /** Consecutive recognitions that heard nothing before the mic switch turns itself off. */

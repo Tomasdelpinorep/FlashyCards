@@ -4,7 +4,7 @@ import { NoDecks } from '../components/NoDecks'
 import { btnPrimary, btnSecondary, card, ErrorText, muted, Screen } from '../components/ui'
 import { useCurrentDeck } from '../lib/deck'
 import { useDeckStats } from '../lib/queries'
-import { LEARN_MORE_STEP } from '../lib/learnSession'
+import { learnAllCount } from '../lib/learnSession'
 import { messages, useT } from '../lib/i18n'
 
 const M = messages(
@@ -34,6 +34,7 @@ const M = messages(
     howTo: 'How to use the app',
     learnNew: (ready: string) => `Learn new · ${ready} ready`,
     limitReached: (n: number) => `Daily limit reached · Learn ${n} more`,
+    learnAll: (n: number) => `Learn all · ${n} new`,
   },
   {
     title: 'FlashyCards',
@@ -61,6 +62,7 @@ const M = messages(
     howTo: 'Cómo se usa la app',
     learnNew: (ready) => `Aprender nuevas · ${ready} listas`,
     limitReached: (n) => `Límite diario alcanzado · Aprender ${n} más`,
+    learnAll: (n) => `Aprender todas · ${n} nuevas`,
   },
 )
 
@@ -153,7 +155,13 @@ export function Home() {
               {s.dueToday > s.dueNow ? t.dueLater(s.dueToday - s.dueNow) : ''}
             </p>
           )}
-          <LearnButton readyNew={s?.new} newToday={s?.newToday} dailyNewLimit={deck.settings.dailyNewLimit} />
+          <LearnButton
+            readyNew={s?.new}
+            newToday={s?.newToday}
+            dailyNewLimit={deck.settings.dailyNewLimit}
+            learnMoreStep={deck.settings.learnMoreStep}
+          />
+          <LearnAllLink readyNew={s?.new ?? 0} />
           <Link to="/add" className={btnSecondary}>
             {t.addWords}
           </Link>
@@ -174,8 +182,18 @@ function HowToLink() {
   )
 }
 
-/** "Learn new · N ready", or "Daily limit reached · Learn 5 more" once today's new cards are used up. */
-function LearnButton({ readyNew, newToday, dailyNewLimit }: { readyNew?: number; newToday?: number; dailyNewLimit: number }) {
+/** "Learn new · N ready", or "Daily limit reached · Learn N more" (deck setting) once today's new cards are used up. */
+function LearnButton({
+  readyNew,
+  newToday,
+  dailyNewLimit,
+  learnMoreStep,
+}: {
+  readyNew?: number
+  newToday?: number
+  dailyNewLimit: number
+  learnMoreStep: number
+}) {
   const t = useT(M)
   if (readyNew === undefined || newToday === undefined || readyNew === 0) {
     return (
@@ -187,14 +205,32 @@ function LearnButton({ readyNew, newToday, dailyNewLimit }: { readyNew?: number;
   const remaining = Math.max(0, dailyNewLimit - newToday)
   if (remaining === 0) {
     return (
-      <Link to={`/learn?extra=${LEARN_MORE_STEP}`} className={btnSecondary}>
-        {t.limitReached(LEARN_MORE_STEP)}
+      <Link to={`/learn?extra=${learnMoreStep}`} className={btnSecondary}>
+        {t.limitReached(learnMoreStep)}
       </Link>
     )
   }
   return (
     <Link to="/learn" className={btnSecondary}>
       {t.learnNew(String(readyNew))}
+    </Link>
+  )
+}
+
+/** "Learn all · N": every ready new word, past the daily limit; disabled when there are none. */
+export function LearnAllLink({ readyNew }: { readyNew: number }) {
+  const t = useT(M)
+  const n = learnAllCount(readyNew)
+  if (n === 0) {
+    return (
+      <span role="link" aria-disabled="true" className={`${btnSecondary} opacity-40`}>
+        {t.learnAll(0)}
+      </span>
+    )
+  }
+  return (
+    <Link to={`/learn?extra=${n}`} className={btnSecondary}>
+      {t.learnAll(n)}
     </Link>
   )
 }

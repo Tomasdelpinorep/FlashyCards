@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { CreateDeckForm } from '../components/CreateDeckForm'
-import type { DeckDTO, UserSettings } from '../../shared/schemas'
+import { LEARN_EXTRA_MAX, type DeckDTO, type UserSettings } from '../../shared/schemas'
 import { btnPrimary, btnSecondary, btnSmall, card, ErrorText, input, muted, Screen } from '../components/ui'
 import { useCurrentDeck } from '../lib/deck'
 import { THEMES, useTheme } from '../lib/theme'
@@ -32,6 +32,9 @@ const M = messages(
     skipTop: 'Skip the N most common words',
     skipTopHelp: '“Add new words” starts after this many of the most frequent words. Use it if you already know the basics.',
     saving: 'Saving…',
+    learnMoreLabel: 'Words per “Learn more”',
+    learnMoreHelp: (n: number, max: number) =>
+      `How many new words “Learn ${n} more” adds after the daily limit or a finished session (1–${max}).`,
     saved: 'Saved',
     save: 'Save',
     language: 'Language',
@@ -65,6 +68,9 @@ const M = messages(
     skipTop: 'Saltar las N palabras más comunes',
     skipTopHelp: '“Añadir palabras” empieza después de este número de palabras más frecuentes. Úsalo si ya sabes lo básico.',
     saving: 'Guardando…',
+    learnMoreLabel: 'Palabras por “Aprender más”',
+    learnMoreHelp: (n, max) =>
+      `Cuántas palabras nuevas añade “Aprender ${n} más” tras el límite diario o al terminar una sesión (1–${max}).`,
     saved: 'Guardado',
     save: 'Guardar',
     language: 'Idioma',
@@ -333,14 +339,20 @@ function ImportToTrainSwitch({ deck }: { deck: DeckDTO }) {
 
 const SKIP_TOP_MAX = 50_000
 
-/** Settings of the current deck (M7: skipTopN; M8 adds the rest). */
+/** Settings of the current deck: skipTopN and the "Learn N more" step. */
 function DeckSettingsForm({ deck }: { deck: DeckDTO }) {
   const t = useT(M)
   const update = useUpdateDeck(deck.id)
   const [skip, setSkip] = useState(String(deck.settings.skipTopN))
-  const n = Number(skip)
-  const valid = skip.trim() !== '' && Number.isInteger(n) && n >= 0 && n <= SKIP_TOP_MAX
-  const changed = valid && n !== deck.settings.skipTopN
+  const [more, setMore] = useState(String(deck.settings.learnMoreStep))
+  const intIn = (v: string, min: number, max: number) => {
+    const n = Number(v)
+    return v.trim() !== '' && Number.isInteger(n) && n >= min && n <= max ? n : null
+  }
+  const skipN = intIn(skip, 0, SKIP_TOP_MAX)
+  const moreN = intIn(more, 1, LEARN_EXTRA_MAX)
+  const valid = skipN !== null && moreN !== null
+  const changed = valid && (skipN !== deck.settings.skipTopN || moreN !== deck.settings.learnMoreStep)
 
   return (
     <section className={`${card} flex flex-col gap-3`}>
@@ -350,7 +362,7 @@ function DeckSettingsForm({ deck }: { deck: DeckDTO }) {
         className="flex flex-col gap-2"
         onSubmit={(e) => {
           e.preventDefault()
-          if (changed) update.mutate({ settings: { skipTopN: n } })
+          if (changed) update.mutate({ settings: { skipTopN: skipN, learnMoreStep: moreN } })
         }}
       >
         <label className="flex flex-col gap-1">
@@ -368,6 +380,22 @@ function DeckSettingsForm({ deck }: { deck: DeckDTO }) {
         </label>
         <p id="skip-help" className={muted}>
           {t.skipTopHelp}
+        </p>
+        <label className="flex flex-col gap-1">
+          <span className="text-sm font-medium">{t.learnMoreLabel}</span>
+          <input
+            className={input}
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={LEARN_EXTRA_MAX}
+            value={more}
+            onChange={(e) => setMore(e.target.value)}
+            aria-describedby="more-help"
+          />
+        </label>
+        <p id="more-help" className={muted}>
+          {t.learnMoreHelp(moreN ?? deck.settings.learnMoreStep, LEARN_EXTRA_MAX)}
         </p>
         <button type="submit" className={btnSmall} disabled={!changed || update.isPending}>
           {update.isPending ? t.saving : update.isSuccess && !changed ? t.saved : t.save}
