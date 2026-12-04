@@ -32,8 +32,8 @@ ts-fsrs scheduling, Zod, Vitest, Playwright (mobile viewport, axe accessibility 
 ```sh
 npm run dev               # local app on http://localhost:5173 (auth bypassed via .dev.vars)
 npm run typecheck
-npx vitest run            # unit + worker tests (~1000, fast)
-npm run test:e2e          # Playwright, own server on 127.0.0.1:5180; only one run at a time
+npx vitest run            # ~46 essential unit + worker tests, ~2 s (see DECISIONS.md "Testing policy")
+npm run test:e2e          # 2 Playwright specs (study, offline), ~20 s; own server on 127.0.0.1:5180
 npm run build
 npm run db:migrate:local  # apply migrations to the local D1
 npm run db:reset:local    # wipe and re-migrate the local D1 (stop the dev server first)
@@ -63,8 +63,8 @@ The curated en→de dictionary is in `data/seed/de/batch-*.json` plus `src/worke
 assembled in `src/worker/ai/curated.de.ts` and seeded by migrations 0003 and 0005. To add words:
 add a new batch file in the same format, proofread it (genders, plurals, verb tables, Perfekt
 auxiliaries, separable prefixes, example sentences), resolve English alias collisions with the
-rules in DECISIONS.md, generate a new migration with only the new entries, and add tests like
-`test/worker/curated.test.ts`. Spanish meanings for the same entries live in `data/seed/de/es/*.json` (one item per German entry,
+rules in DECISIONS.md, generate a new migration with only the new entries, and run
+`test/worker/dictionary.test.ts` (it checks every entry; don't add per-word tests). Spanish meanings for the same entries live in `data/seed/de/es/*.json` (one item per German entry,
 same order) and are seeded as es→de by migration 0006; a new German batch needs its Spanish file too
 (and a new es stage). Unknown words become "Needs meaning" and the user types the
 meaning; that meaning is stored on their own card only (`cards.override_json`).

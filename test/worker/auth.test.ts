@@ -1,111 +1,99 @@
+/**
+ * Who can use the app (src/worker/middleware/auth.ts) and that users only ever see their own
+ * data. The repo is public and the app is live: a failure here lets strangers in or leaks one
+ * user's words to another.
+ */
 import { generateKeyPair } from 'jose'
 import { describe, expect, it } from 'vitest'
 import type { MeResponse } from '../../src/shared/schemas'
-import { parseAllowedEmails } from '../../src/worker/middleware/auth'
 import { setup, signToken } from '../helpers/app'
 
-describe('auth middleware', () => {
-  it('returns 401 when the token is missing', async () => {
-    const { request } = setup()
-    const res = await request('/api/me')
-    expect(res.status).toBe(401)
-  })
+const ALICE = 'alice@example.com'
+const BOB = 'bob@example.com'
+const users = (sqlite: ReturnType<typeof setup>['sqlite']) => (sqlite.prepare('SELECT COUNT(*) AS n FROM users').get() as { n: number }).n
 
-  it('returns 401 for a token with the wrong aud', async () => {
-    const { request } = setup()
-    const res = await request('/api/me', { token: await signToken('alice@example.com', { aud: 'other-app' }) })
-    expect(res.status).toBe(401)
-  })
-
-  it('returns 401 for a token with the wrong iss', async () => {
-    const { request } = setup()
-    const token = await signToken('alice@example.com', { iss: 'https://evil.cloudflareaccess.com' })
-    const res = await request('/api/me', { token })
-    expect(res.status).toBe(401)
-  })
-
-  it('returns 401 for a token signed by an unknown key', async () => {
-    const { request } = setup()
-    const { privateKey } = await generateKeyPair('RS256')
-    const res = await request('/api/me', { token: await signToken('alice@example.com', { key: privateKey }) })
-    expect(res.status).toBe(401)
-  })
-
-  it('returns 401 for an expired token', async () => {
-    const { request } = setup()
-    const res = await request('/api/me', { token: await signToken('alice@example.com', { expiresIn: '-1m' }) })
-    expect(res.status).toBe(401)
-  })
-
-  it('returns 200 for a valid token signed by the test key', async () => {
-    const { request } = setup()
-    const res = await request('/api/me', { token: await signToken('alice@example.com') })
-    expect(res.status).toBe(200)
-    const body = (await res.json()) as MeResponse
-    expect(body.user.email).toBe('alice@example.com')
-  })
-
-  it('matches the allowlist case-insensitively and stores the email lowercased', async () => {
-    const { request } = setup()
-    const res = await request('/api/me', { token: await signToken('BOB@example.COM') })
-    expect(res.status).toBe(200)
-    expect(((await res.json()) as MeResponse).user.email).toBe('bob@example.com')
-  })
-
-  it('returns 403 when the email is not on the allowlist', async () => {
+describe('Cloudflare Access login', () => {
+  it('rejects requests without a valid Access token: missing, wrong audience or issuer, unknown key, expired', async () => {
     const { request, sqlite } = setup()
-    const res = await request('/api/me', { token: await signToken('mallory@example.com') })
-    expect(res.status).toBe(403)
-    expect(sqlite.prepare('SELECT COUNT(*) AS n FROM users').get()).toMatchObject({ n: 0 })
+    const { privateKey: otherKey } = await generateKeyPair('RS256')
+    const tokens = [
+      undefined,
+      await signToken(ALICE, { aud: 'other-app' }),
+      await signToken(ALICE, { iss: 'https://evil.cloudflareaccess.com' }),
+      await signToken(ALICE, { key: otherKey }),
+      await signToken(ALICE, { expiresIn: '-1m' }),
+    ]
+    for (const token of tokens) expect((await request('/api/me', { token })).status).toBe(401)
+    expect(users(sqlite)).toBe(0)
   })
 
-  it('returns 403 for everyone when ALLOWED_EMAILS is empty (fails closed)', async () => {
-    const { request } = setup({ ALLOWED_EMAILS: '' })
-    const res = await request('/api/me', { token: await signToken('alice@example.com') })
-    expect(res.status).toBe(403)
-  })
-
-  it('returns 403 for everyone when ALLOWED_EMAILS is missing (a secret that was never set)', async () => {
-    const { request, sqlite } = setup({ ALLOWED_EMAILS: undefined })
-    const res = await request('/api/me', { token: await signToken('alice@example.com') })
-    expect(res.status).toBe(403)
-    expect(sqlite.prepare('SELECT COUNT(*) AS n FROM users').get()).toMatchObject({ n: 0 })
-  })
-
-  it('returns 403 for a valid token without an email claim', async () => {
+  it('lets in an allowlisted email with a valid token, whatever its case', async () => {
     const { request } = setup()
-    const res = await request('/api/me', { token: await signToken(undefined) })
-    expect(res.status).toBe(403)
+    const res = await request('/api/me', { token: await signToken(ALICE) })
+    expect(res.status).toBe(200)
+    expect(((await res.json()) as MeResponse).user.email).toBe(ALICE)
+    const bob = await request('/api/me', { token: await signToken('BOB@example.COM') })
+    expect(bob.status).toBe(200)
+    expect(((await bob.json()) as MeResponse).user.email).toBe(BOB)
   })
 
-  it('ignores the dev bypass for a non-localhost host', async () => {
-    const { request } = setup({ DEV_AUTH_EMAIL: 'dev@example.com' })
-    const res = await request('/api/me', { host: 'flashcards.example.workers.dev' })
-    expect(res.status).toBe(401)
+  it('refuses an email that is not on the allowlist, or a token without an email, and creates no user', async () => {
+    const { request, sqlite } = setup()
+    expect((await request('/api/me', { token: await signToken('mallory@example.com') })).status).toBe(403)
+    expect((await request('/api/me', { token: await signToken(undefined) })).status).toBe(403)
+    expect(users(sqlite)).toBe(0)
   })
 
-  it('honours the dev bypass on localhost and 127.0.0.1', async () => {
-    const { request } = setup({ DEV_AUTH_EMAIL: 'dev@example.com' })
-    for (const host of ['localhost:5173', '127.0.0.1:8787']) {
-      const res = await request('/api/me', { host })
-      expect(res.status).toBe(200)
-      expect(((await res.json()) as MeResponse).user.email).toBe('dev@example.com')
+  it('lets nobody in when ALLOWED_EMAILS is empty or was never set (fails closed)', async () => {
+    for (const ALLOWED_EMAILS of ['', undefined]) {
+      const { request, sqlite } = setup({ ALLOWED_EMAILS })
+      expect((await request('/api/me', { token: await signToken(ALICE) })).status).toBe(403)
+      expect(users(sqlite)).toBe(0)
     }
   })
 
-  it('does not bypass on localhost when DEV_AUTH_EMAIL is unset', async () => {
-    const { request } = setup()
-    const res = await request('/api/me', { host: 'localhost:5173' })
-    expect(res.status).toBe(401)
+  it('DEV_AUTH_EMAIL logs in without a token only on localhost, and only when set', async () => {
+    const dev = setup({ DEV_AUTH_EMAIL: 'dev@example.com' })
+    expect((await dev.request('/api/me', { host: 'flashcards.example.workers.dev' })).status).toBe(401)
+    expect((await dev.request('/api/me', { host: 'localhost.evil.com' })).status).toBe(401)
+    for (const host of ['localhost:5173', '127.0.0.1:8787']) {
+      const res = await dev.request('/api/me', { host })
+      expect(res.status).toBe(200)
+      expect(((await res.json()) as MeResponse).user.email).toBe('dev@example.com')
+    }
+    expect((await setup().request('/api/me', { host: 'localhost:5173' })).status).toBe(401)
   })
 
-  it('leaves /api/health public', async () => {
+  it('only /api/health is public; other routes, even unknown ones, need a login', async () => {
     const { request } = setup()
     expect((await request('/api/health')).status).toBe(200)
+    expect((await request('/api/nope')).status).toBe(401)
+  })
+})
+
+describe('user isolation', () => {
+  it("another user can't see, change, import into, study or delete your deck", async () => {
+    const ctx = setup()
+    const deck = ((await (await ctx.as(ALICE, '/api/me')).json()) as MeResponse).decks[0]!
+    await ctx.as(BOB, '/api/me')
+    const tries: [string, string, unknown?][] = [
+      ['GET', `/api/decks/${deck.id}/cards`],
+      ['GET', `/api/decks/${deck.id}/review`],
+      ['GET', `/api/decks/${deck.id}/learn`],
+      ['GET', `/api/decks/${deck.id}/stats`],
+      ['POST', `/api/decks/${deck.id}/import`, { text: 'Hund', inputLang: 'target' }],
+      ['PATCH', `/api/decks/${deck.id}`, { name: 'pwned' }],
+      ['DELETE', `/api/decks/${deck.id}`],
+    ]
+    for (const [method, path, body] of tries) expect((await ctx.as(BOB, path, { method, body })).status, `${method} ${path}`).toBe(404)
+    expect(((await (await ctx.as(ALICE, '/api/me')).json()) as MeResponse).decks).toEqual([deck])
+    expect((ctx.sqlite.prepare('SELECT COUNT(*) AS n FROM cards').get() as { n: number }).n).toBe(0)
   })
 
-  it('parses ALLOWED_EMAILS', () => {
-    expect([...parseAllowedEmails(' A@example.com, ,b@Example.COM ')]).toEqual(['a@example.com', 'b@example.com'])
-    expect(parseAllowedEmails(undefined).size).toBe(0)
+  it('a first visit from several tabs at once creates one user and one deck, not duplicates', async () => {
+    const { as, sqlite } = setup()
+    await Promise.all([as(ALICE, '/api/me'), as(ALICE, '/api/me'), as(ALICE, '/api/me')])
+    expect(users(sqlite)).toBe(1)
+    expect(sqlite.prepare('SELECT COUNT(*) AS n FROM decks').get()).toMatchObject({ n: 1 })
   })
 })

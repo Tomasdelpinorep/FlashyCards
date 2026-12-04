@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { CreateDeckForm } from '../components/CreateDeckForm'
-import { LEARN_EXTRA_MAX, type DeckDTO, type UserSettings } from '../../shared/schemas'
+import { AUTO_TIME_LIMITS, LEARN_EXTRA_MAX, TRAIN_SESSION_LIMITS, type AutoTimeKey, type DeckDTO, type UserSettings } from '../../shared/schemas'
 import { btnPrimary, btnSecondary, btnSmall, card, ErrorText, input, muted, Screen } from '../components/ui'
 import { useCurrentDeck } from '../lib/deck'
 import { THEMES, useTheme } from '../lib/theme'
@@ -37,6 +37,21 @@ const M = messages(
       `How many new words “Learn ${n} more” adds after the daily limit or a finished session (1–${max}).`,
     saved: 'Saved',
     save: 'Save',
+    sessionSize: 'Cards per Train session',
+    sessionSizeHelp: (min: number, max: number) =>
+      `Due words come first; any room left is filled with new words you haven't learned yet (${min}–${max}).`,
+    autoTitle: 'Auto mode',
+    autoHelp: 'Timings for Auto (the switch at the top of Train), in seconds.',
+    autoRevealMs: 'Show the answer after',
+    autoRevealMsHelp: 'With no right answer by then, the card turns over by itself (the time stops while you type or speak).',
+    autoReadMs: 'Time to read a shown answer',
+    autoReadMsHelp: 'After Auto turned the card over, it moves on after this long.',
+    autoAdvanceMs: 'Move on after a right answer',
+    autoAdvanceMsHelp: 'How long a right answer stays on screen.',
+    autoAfterSpeechMs: 'Pause after the word is read aloud',
+    autoAfterSpeechMsHelp: 'With “Read words aloud” on, Auto also waits for the word to finish, then this long.',
+    seconds: 's',
+    range: (min: string, max: string) => `${min}–${max} s`,
     language: 'Language',
     languageHelp:
       'The app’s language is also the language you learn from: your decks switch to its meanings. Your words and progress are kept, and meanings you typed yourself stay as you typed them.',
@@ -73,6 +88,21 @@ const M = messages(
       `Cuántas palabras nuevas añade “Aprender ${n} más” tras el límite diario o al terminar una sesión (1–${max}).`,
     saved: 'Guardado',
     save: 'Guardar',
+    sessionSize: 'Tarjetas por sesión de Repasar',
+    sessionSizeHelp: (min, max) =>
+      `Primero van las palabras pendientes; el espacio que quede se llena con palabras nuevas que aún no has aprendido (${min}–${max}).`,
+    autoTitle: 'Modo Auto',
+    autoHelp: 'Tiempos de Auto (el interruptor de arriba en Repasar), en segundos.',
+    autoRevealMs: 'Mostrar la respuesta tras',
+    autoRevealMsHelp: 'Si para entonces no has acertado, la tarjeta se da la vuelta sola (el tiempo se detiene mientras escribes o hablas).',
+    autoReadMs: 'Tiempo para leer la respuesta mostrada',
+    autoReadMsHelp: 'Después de que Auto dé la vuelta a la tarjeta, pasa a la siguiente tras este tiempo.',
+    autoAdvanceMs: 'Pasar tras una respuesta correcta',
+    autoAdvanceMsHelp: 'Cuánto tiempo se queda en pantalla una respuesta correcta.',
+    autoAfterSpeechMs: 'Pausa tras leer la palabra en voz alta',
+    autoAfterSpeechMsHelp: 'Con “Leer las palabras en voz alta” activado, Auto también espera a que termine la palabra, y luego este tiempo.',
+    seconds: 's',
+    range: (min, max) => `${min}–${max} s`,
     language: 'Idioma',
     languageHelp:
       'El idioma de la app es también el idioma desde el que aprendes: tus mazos pasan a sus significados. Tus palabras y tu progreso se conservan, y los significados que escribiste tú se quedan como los escribiste.',
@@ -110,6 +140,10 @@ export function Settings() {
       </section>
 
       {me.data && <StudyToggles settings={me.data.user.settings} />}
+
+      {me.data && <SessionSizeForm settings={me.data.user.settings} />}
+
+      {me.data && <AutoTimesForm settings={me.data.user.settings} />}
 
       <ThemePicker />
 
@@ -334,6 +368,121 @@ function ImportToTrainSwitch({ deck }: { deck: DeckDTO }) {
       </label>
       <ErrorText error={update.error} />
     </>
+  )
+}
+
+/** How many cards one Train session holds (user setting). */
+function SessionSizeForm({ settings }: { settings: UserSettings }) {
+  const t = useT(M)
+  const update = useUpdateMe()
+  const [value, setValue] = useState(String(settings.trainSessionSize))
+  const n = Number(value)
+  const { min, max } = TRAIN_SESSION_LIMITS
+  const valid = value.trim() !== '' && Number.isInteger(n) && n >= min && n <= max
+  const changed = valid && n !== settings.trainSessionSize
+  return (
+    <section className={card}>
+      <form
+        className="flex flex-col gap-2"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (changed) update.mutate({ settings: { trainSessionSize: n } })
+        }}
+      >
+        <label className="flex flex-col gap-1">
+          <span className="font-semibold">{t.sessionSize}</span>
+          <input
+            className={input}
+            type="number"
+            inputMode="numeric"
+            min={min}
+            max={max}
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            aria-describedby="session-size-help"
+          />
+        </label>
+        <p id="session-size-help" className={muted}>
+          {t.sessionSizeHelp(min, max)}
+        </p>
+        <button type="submit" className={btnSmall} disabled={!changed || update.isPending}>
+          {update.isPending ? t.saving : update.isSuccess && !changed ? t.saved : t.save}
+        </button>
+        <ErrorText error={update.error} />
+      </form>
+    </section>
+  )
+}
+
+const AUTO_KEYS: readonly AutoTimeKey[] = ['autoRevealMs', 'autoReadMs', 'autoAdvanceMs', 'autoAfterSpeechMs']
+
+/** Seconds as typed (a comma also works as the decimal point) -> ms within the key's range, or null. */
+function parseSeconds(v: string, key: AutoTimeKey): number | null {
+  const n = Number(v.trim().replace(',', '.'))
+  if (v.trim() === '' || !Number.isFinite(n)) return null
+  const ms = Math.round(n * 1000)
+  const { min, max } = AUTO_TIME_LIMITS[key]
+  return ms >= min && ms <= max ? ms : null
+}
+
+const secondsText = (ms: number, ui: UiLanguage) => String(ms / 1000).replace('.', ui === 'es' ? ',' : '.')
+
+/** Auto mode timings (user settings, so they follow the account to every device). */
+function AutoTimesForm({ settings }: { settings: UserSettings }) {
+  const t = useT(M)
+  const ui = useUiLang()
+  const update = useUpdateMe()
+  const [values, setValues] = useState(() => Object.fromEntries(AUTO_KEYS.map((k) => [k, secondsText(settings[k], ui)])) as Record<AutoTimeKey, string>)
+  const parsed = Object.fromEntries(AUTO_KEYS.map((k) => [k, parseSeconds(values[k], k)])) as Record<AutoTimeKey, number | null>
+  const valid = AUTO_KEYS.every((k) => parsed[k] !== null)
+  const changed = valid && AUTO_KEYS.some((k) => parsed[k] !== settings[k])
+
+  return (
+    <section className={`${card} flex flex-col gap-3`}>
+      <div>
+        <h2 className="font-semibold">{t.autoTitle}</h2>
+        <p className={muted}>{t.autoHelp}</p>
+      </div>
+      <form
+        className="flex flex-col gap-3"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (changed) update.mutate({ settings: parsed as Record<AutoTimeKey, number> })
+        }}
+      >
+        {AUTO_KEYS.map((k) => {
+          const { min, max } = AUTO_TIME_LIMITS[k]
+          const bad = parsed[k] === null
+          return (
+            <div key={k} className="flex flex-col gap-1">
+              <label htmlFor={`auto-${k}`} className="text-sm font-medium">
+                {t[k]}
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  id={`auto-${k}`}
+                  className={`${input} max-w-28`}
+                  type="text"
+                  inputMode="decimal"
+                  value={values[k]}
+                  aria-invalid={bad}
+                  aria-describedby={`auto-${k}-help`}
+                  onChange={(e) => setValues((v) => ({ ...v, [k]: e.target.value }))}
+                />
+                <span aria-hidden="true">{t.seconds}</span>
+              </div>
+              <p id={`auto-${k}-help`} className={`text-sm ${bad ? 'text-red-700 dark:text-red-400' : 'text-zinc-600 dark:text-zinc-400'}`}>
+                {t[`${k}Help`]} ({t.range(secondsText(min, ui), secondsText(max, ui))})
+              </p>
+            </div>
+          )
+        })}
+        <button type="submit" className={btnSmall} disabled={!changed || update.isPending}>
+          {update.isPending ? t.saving : update.isSuccess && !changed ? t.saved : t.save}
+        </button>
+        <ErrorText error={update.error} />
+      </form>
+    </section>
   )
 }
 

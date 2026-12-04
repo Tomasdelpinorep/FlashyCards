@@ -261,29 +261,44 @@ export const DEFAULT_REVIEW_LIMIT = 50
  */
 const IN_TRAIN = '(c.state IN (1, 2, 3) OR (c.state = 0 AND c.skip_learn = 1))'
 
+/** Never-studied words waiting in Learn (alias `c`); `fill` brings them into Train too. */
+const IN_LEARN = '(c.state = 0 AND c.skip_learn = 0)'
+
 /**
- * GET /decks/:id/review: ready cards in Train (IN_TRAIN: studied, or imported to skip Learn) due within the learn-ahead
- * window, soonest first. `ahead` ("practice anyway") drops the due filter: the cards due soonest,
- * due or not. Pending, failed, suspended, duplicate and deleted cards never appear
- * (status = 'ready'). Each card carries `alsoInDeck`. 2 statements, +1 for `nextDueAt` when the
- * queue is empty.
+ * How weak a studied card's memory is now (alias `c`, ?3 = now): time since its last review over
+ * its stability. FSRS retrievability falls as this grows, so a higher value = more forgotten.
+ * Never-reviewed cards (stability 0) sort as the weakest.
+ */
+const WEAKNESS = `CASE WHEN c.stability > 0 AND c.last_review IS NOT NULL
+  THEN (?3 - c.last_review) * 1.0 / c.stability ELSE 1e18 END`
+
+/**
+ * GET /decks/:id/review (docs/DECISIONS.md "Train fills up with new words"): one Train session.
+ * - Ready cards in Train (IN_TRAIN: studied, or imported to skip Learn) due within the learn-ahead
+ *   window, soonest first; then, with `fill` and room left under `limit`, never-studied words
+ *   from Learn, oldest first (quizzed straight away; no daily limit).
+ * - `ahead` ("Practice anyway", nothing is due): the `fill` words first, then the studied cards
+ *   whose memory is weakest (WEAKNESS), not the ones due soonest, which would keep bringing back
+ *   the same just-reviewed (Easy) words.
+ * Pending, failed, suspended, duplicate and deleted cards never appear (status = 'ready'). Each
+ * card carries `alsoInDeck`. 2 statements, +1 for `nextDueAt` when the queue is empty.
  */
 export async function reviewQueue(
   db: D1Database,
   deckId: string,
-  opts: { limit?: number; ahead?: boolean; now?: number } = {},
+  opts: { limit?: number; ahead?: boolean; fill?: boolean; now?: number } = {},
 ): Promise<ReviewQueueResponse> {
   const now = opts.now ?? Date.now()
   const limit = opts.limit ?? DEFAULT_REVIEW_LIMIT
-  // ahead=1: no upper bound on due (MAX_SAFE_INTEGER keeps one statement shape).
-  const dueLimit = opts.ahead ? Number.MAX_SAFE_INTEGER : now + LEARN_AHEAD_MS
-  const { results } = await db
-    .prepare(
-      `${LIST_SELECT} WHERE c.deck_id = ?1 AND c.status = 'ready' AND ${IN_TRAIN} AND c.due <= ?3
-       ORDER BY c.due, c.id LIMIT ?2`,
-    )
-    .bind(deckId, limit, dueLimit)
-    .all<CardListRow>()
+  const fill = opts.fill ? 1 : 0
+  const sql = opts.ahead
+    ? `${LIST_SELECT} WHERE c.deck_id = ?1 AND c.status = 'ready' AND (${IN_TRAIN} OR (?4 = 1 AND ${IN_LEARN}))
+       ORDER BY CASE WHEN ${IN_LEARN} THEN 0 ELSE 1 END, ${WEAKNESS} DESC, c.created_at, c.rowid LIMIT ?2`
+    : `${LIST_SELECT} WHERE c.deck_id = ?1 AND c.status = 'ready'
+         AND ((${IN_TRAIN} AND c.due <= ?3 + ${LEARN_AHEAD_MS}) OR (?4 = 1 AND ${IN_LEARN}))
+       ORDER BY CASE WHEN ${IN_LEARN} THEN 1 ELSE 0 END, CASE WHEN ${IN_LEARN} THEN c.created_at ELSE c.due END, c.rowid
+       LIMIT ?2`
+  const { results } = await db.prepare(sql).bind(deckId, limit, now, fill).all<CardListRow>()
   const cards = results.map(toCardDTO)
   const also = await alsoInDeck(db, cards.map((c) => c.id))
   for (const c of cards) c.alsoInDeck = also.get(c.id) ?? []

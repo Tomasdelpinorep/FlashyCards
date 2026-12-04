@@ -12,6 +12,19 @@ export const LanguageCodeSchema = z.enum(LANGUAGE_CODES)
 export const StudyDirectionSchema = z.enum(['target-source', 'source-target', 'mixed'])
 export type StudyDirection = z.infer<typeof StudyDirectionSchema>
 
+/** Cards in one Train session (user setting `trainSessionSize`, GET /review `limit`). */
+export const TRAIN_SESSION_LIMITS = { min: 5, max: 200 } as const
+
+/** Auto mode timings (Train), in ms; each with its allowed range (Settings, "Auto mode"). */
+export const AUTO_TIME_LIMITS = {
+  autoRevealMs: { min: 3_000, max: 60_000 },
+  autoReadMs: { min: 1_000, max: 30_000 },
+  autoAdvanceMs: { min: 500, max: 10_000 },
+  autoAfterSpeechMs: { min: 0, max: 5_000 },
+} as const
+export type AutoTimeKey = keyof typeof AUTO_TIME_LIMITS
+const autoMs = (k: AutoTimeKey) => z.number().int().min(AUTO_TIME_LIMITS[k].min).max(AUTO_TIME_LIMITS[k].max)
+
 export const UserSettingsSchema = z.object({
   theme: z.enum(['system', 'light', 'dark']),
   ttsAutoplay: z.boolean(),
@@ -19,6 +32,16 @@ export const UserSettingsSchema = z.object({
   hideSentenceOnFront: z.boolean(),
   /** The app language, also the source language of the user's decks (switching converts them). */
   uiLang: z.enum(UI_LANGUAGES),
+  /** Auto mode: an unanswered card shows its answer after this long without typing or speech. */
+  autoRevealMs: autoMs('autoRevealMs'),
+  /** Auto mode: after showing the answer by itself, time to read it before moving on. */
+  autoReadMs: autoMs('autoReadMs'),
+  /** Auto mode: a correct card moves on after this long. */
+  autoAdvanceMs: autoMs('autoAdvanceMs'),
+  /** Auto mode: pause after the word has been read aloud, before moving on. */
+  autoAfterSpeechMs: autoMs('autoAfterSpeechMs'),
+  /** Cards in one Train session (due reviews first, then new words). */
+  trainSessionSize: z.number().int().min(TRAIN_SESSION_LIMITS.min).max(TRAIN_SESSION_LIMITS.max),
 })
 export type UserSettings = z.infer<typeof UserSettingsSchema>
 
@@ -28,6 +51,11 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
   studyDirection: 'target-source',
   hideSentenceOnFront: false,
   uiLang: DEFAULT_UI_LANGUAGE,
+  autoRevealMs: 10_000,
+  autoReadMs: 3_000,
+  autoAdvanceMs: 1_000,
+  autoAfterSpeechMs: 500,
+  trainSessionSize: 50,
 }
 
 // ---------- deck settings ----------
@@ -215,8 +243,10 @@ export type ReviewInput = z.infer<typeof ReviewSchema>
 const TzOffsetSchema = z.coerce.number().int().min(-14 * 60).max(14 * 60)
 
 export const ReviewQueueQuerySchema = z.object({
-  limit: z.coerce.number().int().min(1).max(100).optional(),
+  limit: z.coerce.number().int().min(1).max(TRAIN_SESSION_LIMITS.max).optional(),
   ahead: z.enum(['0', '1']).optional(),
+  /** 1: fill the room left with never-studied words from Learn. */
+  fill: z.enum(['0', '1']).optional(),
 })
 export type ReviewQueueQuery = z.infer<typeof ReviewQueueQuerySchema>
 

@@ -118,7 +118,9 @@ function HowToEn() {
           The microphone is a switch: while it's on, every new card listens by itself (it pauses after a few silent tries; tap it
           to resume). Turn on <B>Auto</B> at the top of Train and a right answer moves on to the next card after a second (or half a second after the word has been read aloud), so
           with both on you can train hands-free; tap anything to stay on the card. In Auto mode, a card you don't answer
-          shows its answer by itself after 10 seconds (a bar fills along Show answer; typing or speaking starts it again).
+          shows its answer by itself after 10 seconds (a bar fills along Show answer and stops while you type or speak), gives you
+          3 seconds to read it and moves on, graded {GRADE_LABELS[1]}. You can change all these times under <B>Auto mode</B> in
+          Settings.
         </p>
         <p>
           The app grades a right answer by how long it took: the time before your first key (or before you start speaking), and
@@ -147,8 +149,11 @@ function HowToEn() {
         <p>
           The switch at the top sets the direction: the language you're learning first, your own language first, or Mixed. On the
           back of a card, <B>Listen</B> reads the word and sentence aloud, and <B>Pronunciation video</B> opens a YouTube search for
-          videos of a native speaker saying the word. When nothing is due you'll see <B>All done</B>, and{' '}
-          <B>Practice anyway</B> lets you review early.
+          videos of a native speaker saying the word. A session holds up to 50 cards (change it under{' '}
+          <B>Cards per Train session</B> in Settings): the words that are due come first, and any room left is filled with new
+          words you haven't learned yet, oldest first, so you work through a big import without waiting for Learn's daily limit.
+          When nothing is left you'll see <B>All done</B>, and <B>Practice anyway</B> starts another session: new words first, then
+          the words you're most likely to have forgotten (not the ones you just got right).
         </p>
         <p className={muted}>With a keyboard: Enter checks the answer and moves on with the app's grade, and 1 to 4 pick {Object.values(GRADE_LABELS).join(', ')}.</p>
       </Section>
@@ -333,7 +338,9 @@ function HowToEs() {
           intentos en silencio; tócalo para seguir). Activa <B>Auto</B> arriba en Repasar y, al acertar, pasarás a la siguiente
           tarjeta al cabo de un segundo (o medio segundo después de que se lea la palabra en voz alta); con los dos activados puedes
           repasar sin manos. Toca cualquier cosa para quedarte en la tarjeta. En modo Auto, una tarjeta que no contestas muestra su
-          respuesta sola a los 10 segundos (una barra se llena en Ver respuesta; escribir o hablar la reinicia).
+          respuesta sola a los 10 segundos (una barra se llena en Ver respuesta y se detiene mientras escribes o hablas), te deja 3 segundos
+          para leerla y pasa a la siguiente con nota {GRADE_LABELS_ES[1]}. Puedes cambiar todos estos tiempos en <B>Modo Auto</B>, en
+          Ajustes.
         </p>
         <p>
           La app pone nota a una respuesta correcta según lo que tardaste: el tiempo hasta tu primera tecla (o hasta que empiezas a
@@ -363,8 +370,11 @@ function HowToEs() {
         <p>
           El interruptor de arriba elige la dirección: primero el idioma que aprendes, primero tu idioma, o Mezclado. En el reverso
           de una tarjeta, <B>Escuchar</B> lee en voz alta la palabra y la frase, y <B>Vídeo de pronunciación</B> abre una búsqueda en
-          YouTube de vídeos de un hablante nativo diciendo la palabra. Cuando no toca nada verás <B>Todo hecho</B>, y{' '}
-          <B>Practicar de todos modos</B> te deja repasar antes de tiempo.
+          YouTube de vídeos de un hablante nativo diciendo la palabra. Una sesión tiene hasta 50 tarjetas (cámbialo en{' '}
+          <B>Tarjetas por sesión de Repasar</B>, en Ajustes): primero van las palabras pendientes, y el espacio que quede se llena con
+          palabras nuevas que aún no has aprendido, empezando por las más antiguas, así avanzas por una importación grande sin esperar
+          al límite diario de Aprender. Cuando no queda nada verás <B>Todo hecho</B>, y <B>Practicar de todos modos</B> empieza otra
+          sesión: primero palabras nuevas y luego las que es más probable que hayas olvidado (no las que acabas de acertar).
         </p>
         <p className={muted}>
           Con teclado: Intro comprueba la respuesta y pasa a la siguiente con la nota de la app, y del 1 al 4 eligen{' '}

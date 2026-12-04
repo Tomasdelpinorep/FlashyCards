@@ -6,35 +6,27 @@
  *   endpoint or backdoor.
  * - `deck` (auto): every test starts from the same state as a first login: all decks deleted, one
  *   fresh "German" en->de deck, default user settings. Browser storage is fresh per test anyway.
- * - `shot(name)`: full-page screenshot to $E2E_SCREENSHOTS_DIR (default test-results/screens) as
- *   `<project>-<name>.png`; `shot(name, { dark: true })` re-renders with prefers-color-scheme: dark.
  * - page errors and console errors fail the test (allow known noise with `allowConsole`).
  * - speech recognition is stubbed out (undefined), so the answer box shows no mic button.
  */
 import AxeBuilder from '@axe-core/playwright'
 import { test as base, expect, type APIRequestContext, type APIResponse, type Page } from '@playwright/test'
-import { mkdirSync } from 'node:fs'
-import path from 'node:path'
 import {
   DEFAULT_USER_SETTINGS,
   type CardDTO,
+  type CardResponse,
   type CardListResponse,
   type DeckDTO,
   type DeckSettings,
   type DeckStats,
   type GenerateResponse,
   type ImportResponse,
-  type LearnQueueResponse,
   type MeResponse,
-  type ReviewQueueResponse,
   type ReviewResponse,
-  type SuggestResponse,
   type UserSettings,
 } from '../src/shared/schemas'
 
 export { expect }
-
-export const SCREENSHOTS_DIR = path.resolve(process.env.E2E_SCREENSHOTS_DIR ?? 'test-results/screens')
 
 const tzOffset = () => String(new Date().getTimezoneOffset())
 
@@ -50,11 +42,7 @@ export class Api {
     return this.req.get('/api/me').then((r) => this.json<MeResponse>(r))
   }
 
-  /**
-   * Back to a first-login state: one "German" en->de deck, default settings. The deck sends
-   * imported words to Learn (importToTrain off, like decks made before that setting), since most
-   * specs import words to study them in Learn; import-to-train.spec.ts turns it on.
-   */
+  /** Back to a first-login state: one "German" en->de deck (imports go to Learn), default settings. */
   async reset(): Promise<DeckDTO> {
     const me = await this.me()
     for (const d of me.decks) await this.deleteDeck(d.id)
@@ -77,16 +65,8 @@ export class Api {
     await this.json(await this.req.delete(`/api/decks/${id}`))
   }
 
-  updateDeck(id: string, body: { name?: string; settings?: Partial<DeckSettings> }) {
-    return this.req.patch(`/api/decks/${id}`, { data: body }).then((r) => this.json<{ deck: DeckDTO }>(r))
-  }
-
   import(deckId: string, text: string, inputLang: 'target' | 'source' | 'auto' = 'target') {
     return this.req.post(`/api/decks/${deckId}/import`, { data: { text, inputLang } }).then((r) => this.json<ImportResponse>(r))
-  }
-
-  suggest(deckId: string, count: number) {
-    return this.req.post(`/api/decks/${deckId}/suggest`, { data: { count } }).then((r) => this.json<SuggestResponse>(r))
   }
 
   /** Runs POST /generate until nothing is pending (what the client's loop does). */
@@ -117,14 +97,11 @@ export class Api {
     return this.req.get(`/api/decks/${deckId}/cards`, { params }).then((r) => this.json<CardListResponse>(r))
   }
 
-  learn(deckId: string) {
-    return this.req.get(`/api/decks/${deckId}/learn`, { params: { tzOffset: tzOffset() } }).then((r) => this.json<LearnQueueResponse>(r))
-  }
-
-  reviewQueue(deckId: string, ahead = false) {
+  card(id: string): Promise<CardDTO> {
     return this.req
-      .get(`/api/decks/${deckId}/review`, { params: ahead ? { ahead: '1' } : {} })
-      .then((r) => this.json<ReviewQueueResponse>(r))
+      .get(`/api/cards/${id}`)
+      .then((r) => this.json<CardResponse>(r))
+      .then((r) => r.card)
   }
 
   review(cardId: string, rating: 1 | 2 | 3 | 4, direction: 'target-source' | 'source-target' = 'target-source') {
@@ -134,24 +111,9 @@ export class Api {
   }
 }
 
-/** A pronounceable, letters-only word unique to this run (the fake AI treats digits as junk). */
-export function newWord(capitalize = true): string {
-  const c = 'bdfgklmnprstvz'
-  const v = 'aeiou'
-  let s = ''
-  for (let i = 0; i < 7; i++) {
-    const set = i % 2 ? v : c
-    s += set[Math.floor(Math.random() * set.length)]
-  }
-  return capitalize ? s[0]!.toUpperCase() + s.slice(1) : s
-}
-
-type ShotOptions = { dark?: boolean; fullPage?: boolean }
-
 type Fixtures = {
   api: Api
   deck: DeckDTO
-  shot: (name: string, opts?: ShotOptions) => Promise<void>
   allowConsole: RegExp[]
 }
 
@@ -166,15 +128,6 @@ export const test = base.extend<Fixtures>({
     { auto: true },
   ],
   allowConsole: [[], { option: true }],
-  shot: async ({ page }, use, testInfo) => {
-    mkdirSync(SCREENSHOTS_DIR, { recursive: true })
-    await use(async (name, opts = {}) => {
-      const file = path.join(SCREENSHOTS_DIR, `${testInfo.project.name}-${name}.png`)
-      if (opts.dark) await page.emulateMedia({ colorScheme: 'dark' })
-      await page.screenshot({ path: file, fullPage: opts.fullPage ?? true, animations: 'disabled', caret: 'hide' })
-      if (opts.dark) await page.emulateMedia({ colorScheme: 'light' })
-    })
-  },
   page: async ({ page, allowConsole }, use) => {
     // No speech recognition in e2e: the mic button stays hidden (typed answers only).
     await page.addInitScript(() => {
@@ -193,12 +146,12 @@ export const test = base.extend<Fixtures>({
   },
 })
 
-/** Fails on serious or critical axe violations (WCAG 2 A/AA rules plus best practices). */
-/** Waits for the study card's flip (AnswerCard) to finish, so measurements see it flat. */
-export async function cardSettled(page: Page) {
+/** Waits for the study card's flip (AnswerCard) to finish, so axe sees it flat. */
+async function cardSettled(page: Page) {
   await page.waitForFunction(() => (document.querySelector('[data-testid="study-card"]')?.getAnimations().length ?? 0) === 0)
 }
 
+/** Fails on serious or critical axe violations (WCAG 2 A/AA rules plus best practices). */
 export async function expectAccessible(page: Page, label: string) {
   await cardSettled(page)
   const results = await new AxeBuilder({ page }).analyze()
@@ -206,16 +159,4 @@ export async function expectAccessible(page: Page, label: string) {
     .filter((v) => v.impact === 'serious' || v.impact === 'critical')
     .map((v) => `${v.id} (${v.impact}): ${v.help} -> ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)
   expect(bad, `axe violations on ${label}`).toEqual([])
-}
-
-/** The bounding box of `locator`'s element must be at least 44x44 CSS px (touch targets). */
-export async function tapTargetSize(page: Page, selector: string) {
-  return page.locator(selector).evaluateAll((els) =>
-    els
-      .map((el) => {
-        const r = el.getBoundingClientRect()
-        return { text: (el.textContent ?? el.getAttribute('aria-label') ?? '').trim().slice(0, 30), w: Math.round(r.width), h: Math.round(r.height) }
-      })
-      .filter((b) => b.w > 0 && b.h > 0),
-  )
 }

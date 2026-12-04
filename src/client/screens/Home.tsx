@@ -3,7 +3,8 @@ import { GenerationBanner } from '../components/GenerationBanner'
 import { NoDecks } from '../components/NoDecks'
 import { btnPrimary, btnSecondary, card, ErrorText, muted, Screen } from '../components/ui'
 import { useCurrentDeck } from '../lib/deck'
-import { useDeckStats } from '../lib/queries'
+import { useDeckStats, useMe } from '../lib/queries'
+import { DEFAULT_USER_SETTINGS } from '../../shared/schemas'
 import { learnAllCount } from '../lib/learnSession'
 import { messages, useT } from '../lib/i18n'
 
@@ -29,6 +30,7 @@ const M = messages(
     preparing: 'Preparing',
     needMeaning: 'Need meaning',
     train: (due: string) => `Train · ${due} due`,
+    plusNew: (n: number) => ` + ${n} new`,
     reviewedToday: (n: number) => `${n} reviewed today`,
     dueLater: (n: number) => ` · ${n} more due later today`,
     howTo: 'How to use the app',
@@ -57,6 +59,7 @@ const M = messages(
     preparing: 'Preparando',
     needMeaning: 'Sin significado',
     train: (due) => `Repasar · ${due} pendientes`,
+    plusNew: (n) => ` + ${n} ${n === 1 ? 'nueva' : 'nuevas'}`,
     reviewedToday: (n) => (n === 1 ? '1 repasada hoy' : `${n} repasadas hoy`),
     dueLater: (n) => ` · ${n} más pendientes hoy más tarde`,
     howTo: 'Cómo se usa la app',
@@ -70,6 +73,7 @@ export function Home() {
   const { deck, decks, selectDeck } = useCurrentDeck()
   const t = useT(M)
   const stats = useDeckStats(deck?.id)
+  const me = useMe()
 
   if (!deck) {
     return (
@@ -148,6 +152,9 @@ export function Home() {
 
           <Link to="/train" className={btnPrimary}>
             {t.train(String(s?.dueNow ?? '–'))}
+            {/* Train fills the rest of a session with new words (GET /review fill=1). */}
+            {s && s.new > 0 && s.dueNow < (me.data?.user.settings.trainSessionSize ?? DEFAULT_USER_SETTINGS.trainSessionSize) &&
+              t.plusNew(Math.min(s.new, (me.data?.user.settings.trainSessionSize ?? DEFAULT_USER_SETTINGS.trainSessionSize) - s.dueNow))}
           </Link>
           {s && (s.reviewedToday > 0 || s.dueToday > s.dueNow) && (
             <p className={`${muted} text-center`}>

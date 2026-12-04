@@ -33,19 +33,12 @@ export async function signToken(
 type RequestOpts = { method?: string; token?: string; body?: unknown; host?: string; headers?: Record<string, string> }
 
 /**
- * `options.generator`: the generator every request uses (default: a fresh FakeGenerator), `null`
- * for "no AI configured", or `'env'` to use the production factory (ai/create.ts), which reads
- * AI_PROVIDER and the host. `options.seed` applies the curated dictionary migration.
+ * `options.generator`: `null` for "no AI configured" (words come from the dictionary only, as in
+ * production); default a FakeGenerator. `options.seed` applies the curated dictionary migrations.
  */
-export function setup(
-  envOverrides: Partial<Bindings> = {},
-  options: { generator?: SentenceGenerator | 'env' | null; srs?: Partial<SrsConfig>; wordlists?: boolean; seed?: boolean } = {},
-) {
-  const { db, sqlite, counter } = createTestD1({ wordlists: options.wordlists, seed: options.seed })
-  /** The generator every request uses (a FakeGenerator unless the test passes its own). */
-  const useEnv = options.generator === 'env'
-  const generator = options.generator === 'env' || options.generator === undefined ? new FakeGenerator() : options.generator
-  const injected = options.generator === null ? null : generator
+export function setup(envOverrides: Partial<Bindings> = {}, options: { generator?: null; srs?: Partial<SrsConfig>; seed?: boolean } = {}) {
+  const { db, sqlite } = createTestD1({ seed: options.seed })
+  const generator: SentenceGenerator | null = options.generator === null ? null : new FakeGenerator()
   const env: Bindings = {
     DB: db,
     ACCESS_TEAM_DOMAIN: TEAM_DOMAIN,
@@ -57,9 +50,7 @@ export function setup(
     AI_GLOBAL_DAILY_LIMIT: '2000',
     ...envOverrides,
   }
-  const app = createApp(
-    useEnv ? { jwks: () => localJwks, srs: options.srs } : { jwks: () => localJwks, generator: () => injected, srs: options.srs },
-  )
+  const app = createApp({ jwks: () => localJwks, generator: () => generator, srs: options.srs })
 
   /** Request against a non-local host (as in production) unless `host` says otherwise. */
   async function request(path: string, opts: RequestOpts = {}) {
@@ -80,12 +71,5 @@ export function setup(
     return request(path, { ...opts, token: await signToken(email) })
   }
 
-  /** Number of D1 statements executed while `fn` runs (run it alone: the counter is per database). */
-  async function countQueries<T>(fn: () => Promise<T>): Promise<{ result: T; queries: number; log: string[] }> {
-    const start = counter.count
-    const result = await fn()
-    return { result, queries: counter.count - start, log: counter.log.slice(start) }
-  }
-
-  return { app, env, sqlite, request, as, generator, countQueries }
+  return { app, env, sqlite, request, as }
 }
