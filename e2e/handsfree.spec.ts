@@ -205,7 +205,7 @@ test.describe('hands-free', () => {
     await expect(auto).toHaveAttribute('aria-checked', 'true')
   })
 
-  test('Auto mode shows the answer after 10 s without typing (typing restarts it), then moves on after 3 s', async ({ page, api, deck }) => {
+  test('Auto mode shows the answer after 10 s (typing pauses the countdown), then moves on after 3 s', async ({ page, api, deck }) => {
     await setup(page, api, deck.id)
     const ratings = collectRatings(page)
     await page.goto('/train')
@@ -214,12 +214,13 @@ test.describe('hands-free', () => {
     const verdict = page.getByTestId('verdict')
     await expect(page.getByTestId('auto-reveal-progress')).toBeAttached()
 
-    // Typing at 6 s restarts it: still unanswered at 12 s, shown by ~16 s.
+    // Typing at 6 s pauses it for 1.5 s (it doesn't start over): unanswered at 9 s, shown at
+    // ~11.5 s (a restart would have taken until 16 s).
     await page.waitForTimeout(6000)
     await answer.pressSequentially('x')
-    await page.waitForTimeout(6000)
+    await page.waitForTimeout(3000)
     await expect(verdict).toHaveCount(0)
-    await expect(verdict).toContainText('The answer is', { timeout: 6000 })
+    await expect(verdict).toContainText('The answer is', { timeout: 4500 })
     await expect(page.getByTestId('auto-reveal-progress')).toHaveCount(0)
     // 3 s to read it, with the countdown bar, then on to the next card graded Again.
     await expect(page.getByTestId('auto-progress')).toBeAttached()
@@ -236,7 +237,7 @@ test.describe('hands-free', () => {
     await expect(reveal).toHaveValue('10')
     await expect(page.getByLabel('Time to read a shown answer')).toHaveValue('3')
     await reveal.fill('1')
-    await expect(page.getByText(/^With no answer typed or spoken.*\(3–60 s\)$/)).toBeVisible()
+    await expect(page.getByText(/^With no right answer by then.*\(3–60 s\)$/)).toBeVisible()
     const form = page.locator('form').filter({ has: reveal })
     await expect(form.getByRole('button', { name: 'Save' })).toBeDisabled()
     await reveal.fill('3')

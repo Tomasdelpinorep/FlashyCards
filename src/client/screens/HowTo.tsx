@@ -118,7 +118,7 @@ function HowToEn() {
           The microphone is a switch: while it's on, every new card listens by itself (it pauses after a few silent tries; tap it
           to resume). Turn on <B>Auto</B> at the top of Train and a right answer moves on to the next card after a second (or half a second after the word has been read aloud), so
           with both on you can train hands-free; tap anything to stay on the card. In Auto mode, a card you don't answer
-          shows its answer by itself after 10 seconds (a bar fills along Show answer; typing or speaking starts it again), gives you
+          shows its answer by itself after 10 seconds (a bar fills along Show answer and stops while you type or speak), gives you
           3 seconds to read it and moves on, graded {GRADE_LABELS[1]}. You can change all these times under <B>Auto mode</B> in
           Settings.
         </p>
@@ -335,7 +335,7 @@ function HowToEs() {
           intentos en silencio; tócalo para seguir). Activa <B>Auto</B> arriba en Repasar y, al acertar, pasarás a la siguiente
           tarjeta al cabo de un segundo (o medio segundo después de que se lea la palabra en voz alta); con los dos activados puedes
           repasar sin manos. Toca cualquier cosa para quedarte en la tarjeta. En modo Auto, una tarjeta que no contestas muestra su
-          respuesta sola a los 10 segundos (una barra se llena en Ver respuesta; escribir o hablar la reinicia), te deja 3 segundos
+          respuesta sola a los 10 segundos (una barra se llena en Ver respuesta y se detiene mientras escribes o hablas), te deja 3 segundos
           para leerla y pasa a la siguiente con nota {GRADE_LABELS_ES[1]}. Puedes cambiar todos estos tiempos en <B>Modo Auto</B>, en
           Ajustes.
         </p>

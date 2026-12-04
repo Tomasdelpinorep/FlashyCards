@@ -257,14 +257,24 @@ export function GradeSummary({
 }
 
 /** A bar filling over `ms` (Auto mode's countdowns); absolutely placed, so nothing moves. */
-export function AutoProgress({ ms, testId = 'auto-progress' }: { ms: number; testId?: string }) {
+export function AutoProgress({ ms, paused = false, testId = 'auto-progress' }: { ms: number; paused?: boolean; testId?: string }) {
   const ref = useRef<HTMLSpanElement>(null)
+  const anim = useRef<Animation | null>(null)
   useEffect(() => {
     const el = ref.current
     if (!el || typeof el.animate !== 'function') return
     const a = el.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: ms, easing: 'linear', fill: 'forwards' })
-    return () => a.cancel()
+    anim.current = a
+    return () => {
+      a.cancel()
+      anim.current = null
+    }
   }, [ms])
+  // Paused (Auto mode's countdown while the learner types): the bar stops where it is.
+  useEffect(() => {
+    if (paused) anim.current?.pause()
+    else if (anim.current?.playState === 'paused') anim.current.play()
+  }, [paused])
   return (
     <span
       ref={ref}

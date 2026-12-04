@@ -15,8 +15,9 @@
  *   "Change" on the card cancels that. An answer Auto mode showed by itself (autoRevealMs, below)
  *   gets autoReadMs to be read, then moves on the same way with its grade (Again).
  *   Wrong, typo and "Show answer" cards wait for Enter / Next as usual. An unanswered card shows
- *   its answer by itself after autoRevealMs without typing or speech (a bar fills along "Show
- *   answer"; any keystroke or speech restarts it; not counted while the page is hidden).
+ *   its answer by itself after autoRevealMs (a bar fills along "Show answer"); the countdown
+ *   pauses while typing or speaking (until PAUSE_MS after the last input) and while the page is
+ *   hidden, and goes on from there.
  * - Show the answer: "Show answer", Space (outside the answer box) or Alt+S (anywhere, desktop;
  *   e.code so Option+S on a Mac, which types "ß", works too).
  * - Flipping turns the card 180° from left to right (two halves of FLIP_HALF_MS: the front turns
@@ -35,7 +36,7 @@ import type { Grade } from '../../shared/srs'
 import { inputKind, loadCalibration, saveCalibration } from '../lib/answerTiming'
 import { AUTO_SPEECH_MAX_MS, autoTimes, shouldAutoAdvance, shouldAutoReveal, type AutoTimes } from '../lib/handsFree'
 import { speak, speechFinished, stopSpeaking } from '../lib/tts'
-import { AnswerInput, type AnswerResult } from './AnswerInput'
+import { AnswerInput, PAUSE_MS, type AnswerResult } from './AnswerInput'
 import { AutoProgress, CardBack, CardFront, GradeButtons, GradeSummary, useGradeNames } from './StudyCard'
 import { btnPrimary, btnSecondary, studyCard, studyFooter, studyFooterMinH } from './ui'
 import { messages, useT, useUiLang } from '../lib/i18n'
@@ -143,7 +144,9 @@ export function AnswerCard({
   /** The learner interacted with the revealed card: no automatic move on. */
   const [held, setHeld] = useState(false)
   /** Bumped on every keystroke / speech in the answer box: restarts the show-answer countdown. */
-  const [activity, setActivity] = useState(0)
+  /** Typing or speaking right now (until PAUSE_MS after the last keystroke): the show-answer countdown pauses. */
+  const [active, setActive] = useState(false)
+  const activeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [visible, setVisible] = useState(() => typeof document === 'undefined' || !document.hidden)
   /** The card shows its back (after the first half of the flip). */
   const [flipped, setFlipped] = useState(false)
@@ -181,7 +184,12 @@ export function AnswerCard({
   const autoRevealing = shouldAutoReveal(autoAdvance, !!revealed, canGrade, visible)
   const revealRef = useRef(reveal)
   revealRef.current = reveal
-  const onActivity = useCallback(() => setActivity((n) => n + 1), [])
+  const onActivity = useCallback(() => {
+    setActive(true)
+    if (activeTimer.current) clearTimeout(activeTimer.current)
+    activeTimer.current = setTimeout(() => setActive(false), PAUSE_MS)
+  }, [])
+  useEffect(() => () => void (activeTimer.current && clearTimeout(activeTimer.current)), [])
 
   useEffect(() => {
     const onVisibility = () => setVisible(!document.hidden)
@@ -189,13 +197,21 @@ export function AnswerCard({
     return () => document.removeEventListener('visibilitychange', onVisibility)
   }, [])
 
-  // Auto mode: show the answer after autoRevealMs of no typing or speech (restarts on each).
+  // Auto mode: show the answer after autoRevealMs. The countdown pauses (keeps what it counted)
+  // while the learner is typing or speaking, and while the page is hidden.
   const revealMs = times.autoRevealMs
+  const revealLeft = useRef<number | null>(null)
+  const countingDown = autoRevealing && !active
   useEffect(() => {
-    if (!autoRevealing) return
-    const t = setTimeout(() => revealRef.current(null, true), revealMs)
-    return () => clearTimeout(t)
-  }, [autoRevealing, activity, revealMs])
+    if (!countingDown) return
+    const left = revealLeft.current ?? revealMs
+    const start = performance.now()
+    const t = setTimeout(() => revealRef.current(null, true), left)
+    return () => {
+      clearTimeout(t)
+      revealLeft.current = Math.max(0, left - (performance.now() - start))
+    }
+  }, [countingDown, revealMs])
 
   // The flip, first half: the front turns away to edge-on, then the back replaces it.
   const isRevealed = !!revealed
@@ -364,7 +380,7 @@ export function AnswerCard({
             aria-keyshortcuts="Alt+S"
             onClick={() => reveal(null)}
           >
-            {autoRevealing && <AutoProgress key={activity} ms={revealMs} testId="auto-reveal-progress" />}
+            {autoAdvance && canGrade && <AutoProgress ms={revealMs} paused={!countingDown} testId="auto-reveal-progress" />}
             {t.showAnswer}
             {/* The shortcut hint only where there is a mouse (and so, usually, a keyboard). */}
             <span aria-hidden="true" className="ml-2 hidden text-xs font-normal pointer-fine:inline">{SHOW_ANSWER_KEY_LABEL}</span>
