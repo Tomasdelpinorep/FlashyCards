@@ -37,8 +37,8 @@ function transport(script: SendResult[] = []) {
   }
 }
 
-describe('review outbox', () => {
-  it('persists entries keyed by review id and removes them once acknowledged', async () => {
+describe('offline review outbox (grades must reach the server exactly once)', () => {
+  it('a grade is stored until the server acknowledges it, then removed', async () => {
     const storage = new FakeStorage()
     const t = transport()
     const box = createOutbox({ storage, send: t.send })
@@ -52,7 +52,7 @@ describe('review outbox', () => {
     expect(JSON.parse(storage.data.get(OUTBOX_KEY)!)).toEqual([])
   })
 
-  it('sends in order and stops at the first retry, keeping it and everything after it', async () => {
+  it('grades are sent in order; on a retryable failure that grade and all later ones are kept', async () => {
     const storage = new FakeStorage()
     const t = transport(['ack', 'retry'])
     const box = createOutbox({ storage, send: t.send })
@@ -69,7 +69,7 @@ describe('review outbox', () => {
     expect(t.sent).toEqual([a.id, b.id, b.id, c.id])
   })
 
-  it('a network error counts as retry; a permanent rejection is dropped', async () => {
+  it('a network error keeps the grade for later; only a permanent rejection drops it', async () => {
     const storage = new FakeStorage()
     let calls = 0
     const box = createOutbox({
@@ -88,7 +88,7 @@ describe('review outbox', () => {
     expect(await box.flush()).toEqual({ sent: 1, dropped: 1, remaining: 0 })
   })
 
-  it('drains entries left by an earlier page load (same storage)', async () => {
+  it('grades made before a reload or app restart are still sent', async () => {
     const storage = new FakeStorage()
     const first = createOutbox({ storage, send: async () => 'retry' })
     const a = review()
@@ -101,7 +101,7 @@ describe('review outbox', () => {
     expect(t.sent).toEqual([a.id])
   })
 
-  it('concurrent flushes share one drain: each entry is sent once', async () => {
+  it('two flushes at once send each grade only once', async () => {
     const t = transport()
     const box = createOutbox({ storage: new FakeStorage(), send: t.send })
     box.enqueue(review())
@@ -111,7 +111,7 @@ describe('review outbox', () => {
     expect(t.sent).toHaveLength(2)
   })
 
-  it('keeps working in memory when storage throws or is missing', async () => {
+  it('grading still works when the browser blocks storage', async () => {
     for (const storage of [Object.assign(new FakeStorage(), { failReads: true, failWrites: true }), null]) {
       const t = transport(['retry'])
       const box = createOutbox({ storage, send: t.send })
@@ -123,7 +123,7 @@ describe('review outbox', () => {
     }
   })
 
-  it('ignores corrupt stored data', async () => {
+  it('corrupt stored data does not break the app', async () => {
     const storage = new FakeStorage()
     storage.data.set(OUTBOX_KEY, '{not json')
     const box = createOutbox({ storage, send: transport().send })
@@ -132,7 +132,7 @@ describe('review outbox', () => {
     expect(box.pending()).toEqual([])
   })
 
-  it('classifies HTTP statuses', () => {
+  it('which server answers mean retry later and which mean drop', () => {
     expect(classifyStatus(200)).toBe('ack')
     for (const s of [400, 404, 409]) expect(classifyStatus(s)).toBe('drop')
     for (const s of [401, 403, 408, 429, 500, 503]) expect(classifyStatus(s)).toBe('retry')
