@@ -942,3 +942,44 @@ pauses while typing or speaking (until 1.5 s after the last input) instead of st
 answer Auto showed by itself moves on after `autoReadMs` with its grade (Again). Moving on also
 waits for the read-aloud word to end (+`autoAfterSpeechMs`, at most 8 s), and the word is spoken
 once the flip has finished (speaking during the flip stuttered in desktop Chrome).
+
+## Testing policy (2026-12)
+
+The suite was cut from ~1,800 Vitest tests and 16 Playwright specs to 46 tests and 2 specs. They
+broke on every UI change and slowed every change down. **A test earns its place only if the thing
+it guards would really hurt when broken:** a user's progress is lost or corrupted, reviews are
+scheduled wrong, data leaks between users, or a deploy breaks. "It was tested before" is not a
+reason.
+
+What is tested, and why:
+- **FSRS scheduling** (`test/shared/srs.test.ts`): exact intervals with fuzz off, so a change to
+  retention, the maximum interval or the steps fails. Wrong scheduling hits every review.
+- **Saving reviews** (`test/worker/reviews.test.ts`): card update + exactly one log row, repeated
+  id applied once, concurrent posts (CAS), clamping, reused ids, not-ready cards, ownership.
+  Plus suspend/edit keeping progress and two Train-queue tests (due order and exclusions; fill and
+  "Practice anyway" order).
+- **Offline outbox** (`test/client/outbox.test.ts`): grades survive reloads, are sent in order and
+  once, and are only dropped on a permanent rejection.
+- **Auth and isolation** (`test/worker/auth.test.ts`): Access tokens, the allowlist (fails closed),
+  `DEV_AUTH_EMAIL` only on localhost, another user's deck is invisible. The repo is public.
+- **Migrations** (`test/worker/migrations.test.ts`): all apply to an empty D1; the columns and
+  unique constraints the code relies on exist.
+- **Answer checking** (`test/shared/answers.test.ts`): only what decides right or wrong (articles,
+  umlauts/ß, alternatives, empty answers) and that a right answer is never graded Again.
+- **Import, language switch, dictionary**: one test each. Import is how words get in (re-import
+  must not duplicate or reset progress); the language switch rewrites every card; a bad dictionary
+  entry teaches wrong German to everyone and can only be fixed with a new migration.
+
+Not tested on purpose: themes, copy and i18n strings, keyboard shortcuts, install prompts,
+voices/TTS/speech, display formatting, generation state, the AI code paths, rate limiting, D1
+statement budgets, How-to text, and most import/suggest/learn edge cases. Check those by hand
+(`npm run dev`, Playwright screenshots) when changing them, then don't add a test.
+
+Rules for new tests:
+- Add one only for the categories above. Prefer strengthening an existing test over a new file.
+- Assert database state (rows, exact due dates, log counts), not response shapes or UI text.
+- Name the test after what breaks for the user if it fails.
+- A mutation check guards the suite: changing the FSRS retention or maximum interval, removing
+  the repeated-review-id check, dropping outbox entries on network errors, skipping the card
+  ownership check, or allowing `DEV_AUTH_EMAIL` off localhost must each fail a test.
+

@@ -17,7 +17,7 @@ Last updated: 2026-11-27
   - Learn has a two-step intro with verb tables (prompt v3).
   - Details are in `DECISIONS.md` under "Learn/Train redesign".
 - **QA pass:** commit `5b0a07e`.
-  - Playwright e2e covers first run and import. The tests run on mobile only, against an isolated state in `.wrangler/e2e-state`.
+  - (Since trimmed: see "Testing" below.)
   - The pass found 6 bugs, all fixed. Details are in `DECISIONS.md` under "M8-QA".
 
 - **No-AI dictionary** (not pushed; `DECISIONS.md` "No-AI dictionary"):
@@ -39,11 +39,20 @@ Last updated: 2026-11-27
 ## Next steps, in order
 1. Push the M8+M9 commit. It is committed on `main` but not pushed, and not deployed.
    - It covers card edit and suspend, the About page, the Settings toggles, the PWA manifest (no service worker), the QA fixes and the en→es check (`DECISIONS.md` "M8+M9").
-   - The e2e suite now also covers add words, learn, train, offline, card edit, settings and About.
 2. Run `npm run db:migrate:remote` (adds the dictionary: 0003 and 0005), THEN `npm run deploy`. Production still runs the previous build.
 3. Optional: swap a few film-heavy dictionary words (Mörder, Leiche, Agent, ...) for everyday ones:
    put the changes in a new batch + a new stage in `SEED_STAGES` (scripts/curated-to-sql.ts),
    run `npm run seed:sql`, commit, migrate. Applied seed migrations are never rewritten.
+
+## Testing (`DECISIONS.md` "Testing policy")
+- **Vitest: 46 tests in 9 files, ~2 s.** FSRS scheduling (`test/shared/srs`), answer checking
+  (`test/shared/answers`), the offline outbox (`test/client/outbox`), saving reviews and the Train
+  queue (`test/worker/reviews`), auth and user isolation (`auth`), migrations (`migrations`), one
+  import happy path (`import`), the language switch (`language`), dictionary integrity (`dictionary`).
+- **Playwright: 2 specs, ~20 s** (mobile viewport): `study` (answer a card → saved on the server
+  → still saved after a reload, plus one axe check) and `offline` (grades made offline sync once).
+- Everything else (themes, copy, keyboard, install, speech, display, AI paths, rate limits,
+  statement budgets, most import/learn edge cases) is deliberately untested.
 
 ## Working rules
 - **Agents:** the orchestrator delegates design to an architect agent and code to a developer agent, all on Opus.
