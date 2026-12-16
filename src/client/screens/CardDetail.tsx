@@ -9,6 +9,8 @@ import { useCard, useDeleteCard, useFillMeaning, useRetryFailed, useUpdateCard }
 import { useGeneration } from '../lib/generation'
 import { messages, useLanguageName, useT, useUiLang } from '../lib/i18n'
 import { badgeBase, failedText, STATUS_BADGE } from '../lib/wordRow'
+import { STRENGTH_COLOR, STRENGTH_ONE } from '../lib/strength'
+import { formatInterval, LEARN_AHEAD_MS, strengthOf } from '../../shared/srs'
 
 const M = messages(
   {
@@ -30,6 +32,9 @@ const M = messages(
     retrying: 'Retrying…',
     retryFailed: 'Retry failed words',
     confirmDelete: (word: string) => `Delete “${word}”?`,
+    notStudied: 'not studied yet',
+    reviewNow: 'review due now',
+    reviewIn: (when: string) => `next review in ${when}`,
     delete: 'Delete',
     // MeaningForm
     addMeaning: 'Add the meaning',
@@ -82,6 +87,9 @@ const M = messages(
     retrying: 'Reintentando…',
     retryFailed: 'Reintentar las palabras fallidas',
     confirmDelete: (word) => `¿Eliminar “${word}”?`,
+    notStudied: 'sin estudiar todavía',
+    reviewNow: 'toca repasarla ya',
+    reviewIn: (when) => `próximo repaso en ${when}`,
     delete: 'Eliminar',
     addMeaning: 'Añadir el significado',
     targetWord: (lang) => `Palabra en ${lang}`,
@@ -161,6 +169,7 @@ export function CardDetail() {
                 <Word text={c.display} lang={lang} />
               </p>
               {formsLine(c.content, ui) && <p className={muted}>{formsLine(c.content, ui)}</p>}
+              {c.status === 'ready' && <StrengthLine card={c} />}
               {c.status === 'suspended' && (
                 <p className={`mt-1 ${badgeBase} ${STATUS_BADGE.suspended.className}`} data-testid="suspended-badge">
                   {t.suspended}
@@ -238,9 +247,10 @@ export function CardDetail() {
             </button>
           )}
           {c.status !== 'duplicate' && (
+            // Quiet on purpose: a destructive action shouldn't outweigh Edit and Suspend.
             <button
               type="button"
-              className={`${btnSecondary} text-red-700 dark:text-red-400`}
+              className="mx-auto mt-2 inline-flex min-h-11 items-center rounded-lg px-4 text-sm font-medium text-red-700 underline-offset-4 transition hover:underline active:scale-[0.97] disabled:opacity-40 dark:text-red-400"
               disabled={remove.isPending}
               onClick={() => {
                 if (confirm(t.confirmDelete(c.display))) remove.mutate(c.id, { onSuccess: () => navigate('/words', { replace: true }) })
@@ -252,6 +262,24 @@ export function CardDetail() {
         </>
       )}
     </Screen>
+  )
+}
+
+/** How well the word is known (Home's groups and colours) and when it comes back, e.g. "Strong · next review in 12d". */
+function StrengthLine({ card }: { card: CardDTO }) {
+  const t = useT(M)
+  const ui = useUiLang()
+  const strength = strengthOf(card.srs)
+  const now = Date.now()
+  const when =
+    strength === 'new' ? t.notStudied : card.srs.due <= now + LEARN_AHEAD_MS ? t.reviewNow : t.reviewIn(formatInterval(card.srs.due - now, ui))
+  return (
+    <p className={`mt-1 flex items-center gap-2 ${muted}`} data-testid="strength-line">
+      <span className={`size-2.5 shrink-0 rounded-full ${STRENGTH_COLOR[strength]}`} aria-hidden="true" />
+      <span>
+        <span className="font-medium text-zinc-700 dark:text-zinc-200">{STRENGTH_ONE[ui][strength]}</span> · {when}
+      </span>
+    </p>
   )
 }
 

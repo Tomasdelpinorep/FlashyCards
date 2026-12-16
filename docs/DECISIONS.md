@@ -983,3 +983,125 @@ Rules for new tests:
   the repeated-review-id check, dropping outbox entries on network errors, skipping the card
   ownership check, or allowing `DEV_AUTH_EMAIL` off localhost must each fail a test.
 
+
+## Home deck card (2026-12)
+
+The six-tile stats grid (Words, Due now, New, Learning, Preparing, Need meaning) confused the owner:
+the tiles overlapped (Learning cards were also in Due now), the largest group (known, not due) had no
+tile, and "Learning" read like the Learn button. Home now shows one "Your deck" card: the word count,
+a colour bar and groups that never overlap, so each ready word is in exactly one.
+
+**Memory strength** (replaced a first New / Learning / To review / Known version): the owner cares how
+well each word is known, not where it is in the schedule. The groups come from FSRS **stability**
+(roughly how many days until recall drops to 90 %), not from today's recall chance, which falls every
+day a word waits and would make the bar drift down between sessions. Rules (`shared/srs.ts`
+`strengthOf`, `STRENGTH_DAYS`; the SQL in `deckStats` uses the same constants):
+
+- **New** (sky): never studied (`state = 0`, Learn or imported straight to Train).
+- **Weak** (rose): in a learning or relearning step (`state IN (1, 3)`: just learnt or missed), or
+  stability under 3 days.
+- **Needs practice** (amber): stability 3 to 10 days.
+- **Strong** (lime): 10 to 30 days.
+- **Mastered** (emerald): 30 days or more.
+
+Labels: the owner suggested "Fully learnt / Mostly learnt / Need reinforcement / Not well learnt";
+"Learnt" implies done, while a 30-day word still needs reviews, so the shorter Weak / Needs practice /
+Strong / Mastered (es: Débiles / Por reforzar / Sólidas / Dominadas) were chosen. On the owner's deck
+(Dec 2026) they split 21 / 117 / 20 / 14. The Words list (a dot per ready word) and a word's page
+("Strong · next review in 12d") use the same groups and colours (`lib/strength.ts`).
+
+Preparing and Need meaning are left off the card on purpose (the owner doesn't want them on Home); the
+GenerationBanner still reports them right after an import, and the Words tab filters them. So the four
+groups add up to `ready`, which can be less than the word count while words are suspended or need a
+meaning. The Train button keeps its own count (`dueNow`: studied cards due + never-studied imports
+sent straight to Train): how many to review today and how well words are known are different questions.
+
+## One Learn button (2026-12)
+
+Home has a single **Learn new · N** button (N = ready new words, up to LEARN_EXTRA_MAX = 200); the
+daily-limit button ("Learn new · N ready" / "Daily limit reached · Learn N more") and the separate
+"Learn all" are gone, and the How-to link sits at the bottom of Home, right above the tabs.
+
+The button opens `/learn?all=1` (so do the Add words "Learn now" buttons), not `?extra=N`. With
+`?extra=N` a resumed session (sessionStorage, same tab, < 6 h) only tops up to N words *in all*,
+subtracting the words it already did; that is right for a reload of the same page, but Home
+recomputes N from what is left, so coming back through Home subtracted them twice (40 new, learn 30,
+Done, "Learn new · 10" -> 0 cards -> straight to the summary). `?all=1` takes every word still New on
+the server and never slices. Leaving midway is safe: grades are in the outbox (localStorage) and
+drain before the next /learn fetch, "Got it" words without a quick-check grade are still New and
+come back, and words left mid-step are in Train (or carried back into a resumed session).
+
+The deck's daily new-word limit (`dailyNewLimit`, never exposed in Settings) now only applies to a
+plain `/learn` URL, which nothing links to; the server code for it is kept, unused by the UI.
+
+## Animations (2026-12)
+
+Small, quick motion so the app feels alive without getting in the way (all CSS except one hook):
+
+- **Screens cascade in**: `Screen` (and the `fill` study screens) carry `.stagger` (styles.css):
+  each direct child fades in and rises 8 px over 280 ms, 40 ms after the previous one. Because it
+  applies to any child that mounts, later sections enter the same way for free: banners, the next
+  Train card (AnswerCard is keyed per card), the next Learn intro card (keyed per word), step 2 of
+  an intro card, the answer footer.
+- **Card flip**: the AnswerCard face is keyed by side, so the answer fades in.
+- **Tab bar**: a small indicator slides to the active tab (hidden on Learn, Train, Add words…);
+  the active icon is slightly larger, and icons shrink a little while pressed.
+- **Buttons**: `transition` plus a slight press scale (and a tint on secondary buttons).
+- **Home deck card**: the colour bar grows in from the left, segments resize smoothly, and the
+  numbers count up (`useCountUp`, lib/motion.ts).
+
+Rules: only opacity and transform are animated (cheap on phones); fill mode `backwards`, never
+`both`, so a finished animation lets go of the element (`getAnimations()` empties, which the e2e
+`cardSettled` helper relies on); nothing with `position: fixed` sits inside an animated element (a
+transform would re-anchor it). `prefers-reduced-motion: reduce` cuts every animation and transition
+to 1 ms and `useCountUp` jumps straight to the number. Playwright runs with `reducedMotion: 'reduce'`
+so screenshots are steady and axe never measures contrast mid-fade.
+
+## Logo (2026-12)
+
+Home's top line is the FlashyCards logo alone (`components/Logo.tsx`, an inline SVG passed as
+`Screen`'s `heading`, so it is still the page's h1, named "FlashyCards"), in two parts:
+
+- **Mark**: a flash card turning on its vertical axis (drawn in perspective: the near edge taller
+  than the far one), with a rotation arrow wrapped around it, its far side behind the card. Card
+  `blue-500`, arrow `blue-700` (dark `blue-300`). It still reads at favicon size. On Home it flips
+  over once (back to front, a scaleX animation) and the arrow fades in (styles.css `logo-*`; off
+  with reduced motion).
+- **Name**: "FlashyCards" handwritten in **Caveat Bold** (the owner's pick from six free
+  handwriting fonts; SIL Open Font License), in the theme's text colour: personal, like notes on a
+  real card, next to the clean mark. It is drawn as one SVG path made once with fontTools
+  (`scripts/logo-path.py`), so the app loads no font for it and it looks the same on every device
+  (the path is ~14 KB of text, ~5 KB compressed).
+- Themes remap zinc and blue, so the logo fits every theme.
+- The owner wanted a professional look: earlier drafts (a slanted display wordmark over a gold card,
+  then over a blue outlined card bent around the word) were rejected as childish; a plain Bricolage
+  Grotesque name was approved, then swapped for handwriting. The paid Envato
+  font first suggested was not used (the app must stay free and the repo is public).
+- The deck name left the top line. The deck menu is the only way to switch decks, so with two or
+  more decks it sits on its own line under the logo; with one deck nothing is shown.
+
+## Design review fixes (2026-12)
+
+An outside UI review of every screen; the owner took all proposals but one (Home's Train count).
+
+- **Words list**: no "Ready" pill (it was on almost every row) and no per-row Delete (one tap from
+  losing a word, next to the row's link); ready words get a strength dot, other statuses keep their
+  pill. Delete lives on the word's page, as a quiet red text button below Edit and Suspend. The
+  filter chips are one sideways-scrolling row.
+- **Word page**: a status line under the word, "Strong · next review in 12d", with the group's dot.
+- **Train, wrong answer**: the heading is short ("Not quite", "Wrong article"…): the Your answer /
+  Correct comparison under it already shows the answer, so it isn't repeated three times. The full
+  sentence (`verdictText`) is still what screen readers hear.
+- **Train, nothing to do**: "All done" only after a session; otherwise "Nothing due right now"
+  (with Practice anyway) or "No words to train yet" (with Add words).
+- **Study cards** fade out at the bottom edge while more content is below (`useScrollHint`,
+  `[data-more]` mask), so a long card doesn't look cut off.
+- **Blue accent**: Light and Dark use the logo's blue for primary buttons and switches (blue-700 on
+  white, blue-300 with near-black text in dark; both pass AA). The other themes keep theirs.
+- **Settings order**: Study options, session size, Theme, Language, Install, deck settings, Decks,
+  then Auto mode timings (folded), the signed-in email, How to and About.
+- **How-to**: a three-step Quick start at the top; every section is a folded `<details>`
+  (`Disclosure` in ui.tsx).
+- **Consistency**: the logo heads Home with or without a deck; empty-state cards are centred; the
+  Words highlight in dark mode is a soft amber tint, not a dark brown block.
+

@@ -22,7 +22,8 @@ export function NoDecks() {
   const [open, setOpen] = useState(false)
   return (
     <section className={`${card} flex flex-col gap-4`}>
-      <div>
+      {/* Centred like the other empty states (Train, Learn). */}
+      <div className="text-center">
         <h2 className="text-lg font-semibold">{t.title}</h2>
         <p className={`${muted} mt-1`}>{t.body}</p>
       </div>

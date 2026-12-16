@@ -3,8 +3,10 @@ import { Link, useSearchParams } from 'react-router'
 import type { CardDTO } from '../../shared/schemas'
 import { NoDecks } from '../components/NoDecks'
 import { btnSecondary, btnSmall, ErrorText, input, muted, Screen, Word } from '../components/ui'
+import { strengthOf } from '../../shared/srs'
+import { STRENGTH_COLOR, STRENGTH_ONE } from '../lib/strength'
 import { useCurrentDeck } from '../lib/deck'
-import { useCards, useDeleteCard, type CardStatusFilter } from '../lib/queries'
+import { useCards, type CardStatusFilter } from '../lib/queries'
 import { messages, useT, useUiLang } from '../lib/i18n'
 import { badgeBase, STATUS_BADGE, statusLabel, wordRowText } from '../lib/wordRow'
 
@@ -24,10 +26,7 @@ const M = messages(
     loading: 'Loading…',
     noMatch: 'No words match.',
     noWords: 'No words yet. Add some!',
-    confirmDelete: (word: string) => `Delete “${word}”?`,
     loadMore: 'Load more',
-    delete: 'Delete',
-    deleteWord: (word: string) => `Delete ${word}`,
   },
   {
     title: 'Palabras',
@@ -44,10 +43,7 @@ const M = messages(
     loading: 'Cargando…',
     noMatch: 'Ninguna palabra coincide.',
     noWords: 'Todavía no hay palabras. ¡Añade algunas!',
-    confirmDelete: (word) => `¿Eliminar “${word}”?`,
     loadMore: 'Cargar más',
-    delete: 'Eliminar',
-    deleteWord: (word) => `Eliminar ${word}`,
   },
 )
 
@@ -78,7 +74,6 @@ export function Words() {
   const [q, setQ] = useState(params.get('q') ?? '')
   const debouncedQ = useDebounced(q.trim(), 250)
   const cards = useCards(deck?.id, status, debouncedQ)
-  const remove = useDeleteCard(deck?.id ?? '')
 
   const setParam = (key: string, value: string) => {
     const next = new URLSearchParams(params)
@@ -117,14 +112,15 @@ export function Words() {
           setParam('q', e.target.value.trim())
         }}
       />
-      <div className="flex flex-wrap gap-2" role="group" aria-label={t.filter}>
+      {/* One row that scrolls sideways, edge to edge, so the list starts high. */}
+      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]" role="group" aria-label={t.filter}>
         {FILTERS.map((f) => (
           <button
             key={f.key}
             type="button"
             aria-pressed={(status ?? '') === f.value}
             onClick={() => setParam('status', f.value)}
-            className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-medium ${
+            className={`min-h-11 shrink-0 whitespace-nowrap rounded-full px-4 text-sm font-medium transition-colors ${
               (status ?? '') === f.value
                 ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
                 : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400'
@@ -135,7 +131,7 @@ export function Words() {
         ))}
       </div>
 
-      <ErrorText error={cards.error ?? remove.error} />
+      <ErrorText error={cards.error} />
       {cards.isPending && <p className={muted}>{t.loading}</p>}
       {cards.isSuccess && list.length === 0 && (
         <p className={`${muted} py-8 text-center`}>{debouncedQ || status ? t.noMatch : t.noWords}</p>
@@ -148,10 +144,6 @@ export function Words() {
             card={c}
             lang={deck.targetLang}
             highlighted={c.id === highlight}
-            deleting={remove.isPending && remove.variables === c.id}
-            onDelete={() => {
-              if (confirm(t.confirmDelete(c.display))) remove.mutate(c.id)
-            }}
           />
         ))}
       </ul>
@@ -169,23 +161,19 @@ function CardRow({
   card,
   lang,
   highlighted,
-  deleting,
-  onDelete,
 }: {
   card: CardDTO
   lang: string
   highlighted: boolean
-  deleting: boolean
-  onDelete: () => void
 }) {
-  const t = useT(M)
   const ui = useUiLang()
   const { title, hint, subtitle } = wordRowText(card, ui)
   const badge = STATUS_BADGE[card.status]
+  const strength = strengthOf(card.srs)
   return (
     <li
       ref={highlighted ? (el) => el?.scrollIntoView({ block: 'center' }) : undefined}
-      className={`flex items-center gap-3 py-3 ${highlighted ? '-mx-2 rounded-xl bg-amber-50 px-2 dark:bg-amber-950' : ''}`}
+      className={`flex items-center gap-3 py-3 ${highlighted ? '-mx-2 rounded-xl bg-amber-50 px-2 dark:bg-amber-400/20 dark:text-amber-100' : ''}`}
     >
       <Link to={`/words/${card.id}`} className="min-w-0 flex-1">
         <p className="font-medium break-words">
@@ -194,13 +182,16 @@ function CardRow({
         </p>
         <p className={`truncate ${muted} ${card.status === 'failed' ? 'text-red-700 dark:text-red-400' : ''}`}>{subtitle}</p>
       </Link>
-      <span className={`${badgeBase} shrink-0 whitespace-nowrap ${badge.className}`} data-testid="status-badge">
-        {statusLabel(card.status, ui)}
-      </span>
-      {card.status !== 'duplicate' && (
-        <button type="button" className={`${btnSmall} shrink-0`} onClick={onDelete} disabled={deleting} aria-label={t.deleteWord(card.display)}>
-          {deleting ? '…' : t.delete}
-        </button>
+      {/* Ready words show how well they're known (Home's colours); only the other statuses get a pill. Delete is on the word's page. */}
+      {card.status === 'ready' ? (
+        <span className="flex shrink-0 items-center" data-testid="strength-dot">
+          <span className={`size-2.5 rounded-full ${STRENGTH_COLOR[strength]}`} aria-hidden="true" />
+          <span className="sr-only">{STRENGTH_ONE[ui][strength]}</span>
+        </span>
+      ) : (
+        <span className={`${badgeBase} shrink-0 whitespace-nowrap ${badge.className}`} data-testid="status-badge">
+          {statusLabel(card.status, ui)}
+        </span>
       )}
     </li>
   )

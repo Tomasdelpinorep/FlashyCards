@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { CreateDeckForm } from '../components/CreateDeckForm'
 import { AUTO_TIME_LIMITS, LEARN_EXTRA_MAX, TRAIN_SESSION_LIMITS, type AutoTimeKey, type DeckDTO, type UserSettings } from '../../shared/schemas'
-import { btnPrimary, btnSecondary, btnSmall, card, ErrorText, input, muted, Screen } from '../components/ui'
+import { btnPrimary, btnSecondary, btnSmall, card, Disclosure, ErrorText, input, muted, Screen } from '../components/ui'
 import { useCurrentDeck } from '../lib/deck'
 import { THEMES, useTheme } from '../lib/theme'
 import { themeLabel } from '../lib/themeInfo'
@@ -130,22 +130,16 @@ export function Settings() {
 
   return (
     <Screen title={t.title}>
-      <LanguagePicker />
-
-      <InstallApp />
-
-      <section className={card}>
-        <h2 className={muted}>{t.signedInAs}</h2>
-        <p className="mt-1 font-medium break-all">{me.data?.user.email ?? '…'}</p>
-      </section>
-
+      {/* Most used first (docs/DECISIONS.md "Settings order"); the technical Auto mode timings fold away. */}
       {me.data && <StudyToggles settings={me.data.user.settings} />}
 
       {me.data && <SessionSizeForm settings={me.data.user.settings} />}
 
-      {me.data && <AutoTimesForm settings={me.data.user.settings} />}
-
       <ThemePicker />
+
+      <LanguagePicker />
+
+      <InstallApp />
 
       {deck && <DeckSettingsForm key={deck.id} deck={deck} />}
 
@@ -182,6 +176,13 @@ export function Settings() {
             {t.newDeck}
           </button>
         )}
+      </section>
+
+      {me.data && <AutoTimesForm settings={me.data.user.settings} />}
+
+      <section className={card}>
+        <h2 className={muted}>{t.signedInAs}</h2>
+        <p className="mt-1 font-medium break-all">{me.data?.user.email ?? '…'}</p>
       </section>
 
       <Link to="/how-to" className={btnSecondary}>
@@ -438,11 +439,8 @@ function AutoTimesForm({ settings }: { settings: UserSettings }) {
   const changed = valid && AUTO_KEYS.some((k) => parsed[k] !== settings[k])
 
   return (
-    <section className={`${card} flex flex-col gap-3`}>
-      <div>
-        <h2 className="font-semibold">{t.autoTitle}</h2>
-        <p className={muted}>{t.autoHelp}</p>
-      </div>
+    <Disclosure title={t.autoTitle}>
+      <p className={muted}>{t.autoHelp}</p>
       <form
         className="flex flex-col gap-3"
         onSubmit={(e) => {
@@ -482,7 +480,7 @@ function AutoTimesForm({ settings }: { settings: UserSettings }) {
         </button>
         <ErrorText error={update.error} />
       </form>
-    </section>
+    </Disclosure>
   )
 }
 

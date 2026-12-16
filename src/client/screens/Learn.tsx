@@ -37,6 +37,7 @@ import {
 import { getOutbox } from '../lib/outbox'
 import { enqueueReview, fetchReviewQueue, keys, useDeckStats, useLearnQueue, useMe } from '../lib/queries'
 import { speak, stopSpeaking } from '../lib/tts'
+import { useScrollHint } from '../lib/motion'
 import { messages, useT, useUiLang } from '../lib/i18n'
 
 const words = (n: number) => (n === 1 ? 'word' : 'words')
@@ -126,7 +127,11 @@ export function Learn() {
   const qc = useQueryClient()
   const settings = me.data?.user.settings
   const [params, setParams] = useSearchParams()
-  const extra = parseExtra(params.get('extra'))
+  // ?all=1 (Home, Add words): every ready new word. A resumed session is not cut short (the server
+  // already returns only words still New). ?extra=N ("Learn N more"): N words in all, counting
+  // the ones a resumed session already did.
+  const all = params.get('all') === '1'
+  const extra = all ? LEARN_EXTRA_MAX : parseExtra(params.get('extra'))
   const query = useLearnQueue(deck?.id, extra)
   const stats = useDeckStats(deck?.id)
   const [srs, setSrs] = useState<Srs | null>(null)
@@ -138,6 +143,7 @@ export function Learn() {
   const [introStep, setIntroStep] = useState<0 | 1>(0)
   const [history, setHistory] = useState<LearnSession[]>([])
   const swipe = useRef<{ x: number; y: number } | null>(null)
+  const introRef = useRef<HTMLElement>(null)
   // Direction and start time of the card on screen, fixed when it appears (Mixed picks at random).
   const shown = useRef<{ key: string; direction: FaceDirection; at: number } | null>(null)
 
@@ -162,7 +168,7 @@ export function Learn() {
     const pendingIds = new Set(getOutbox().pending().map((e) => e.review.cardId))
     // With ?extra=N, a resumed session only tops up to N new cards in all.
     const consumed = resume ? resume.learned.length + resume.alreadyKnew : 0
-    const learnCards = extra ? data.cards.slice(0, Math.max(0, extra - consumed)) : data.cards
+    const learnCards = extra && !all ? data.cards.slice(0, Math.max(0, extra - consumed)) : data.cards
     const start = (reviewCards: LearnQueueResponse['cards']) => {
       if (!alive) return
       setSession(resumeLearn(learnCards, reviewCards, resume, pendingIds, Date.now()))
@@ -199,6 +205,7 @@ export function Learn() {
     shown.current = { key: stepKey, direction: pickDirection(settings?.studyDirection ?? 'target-source'), at: Date.now() }
   }
   const direction = shown.current?.direction ?? 'target-source'
+  useScrollHint(introRef, step?.kind === 'intro' ? `${step.card.id}:${introStep}` : null)
   const done = step?.kind === 'done'
 
   // Remember the session for a reload; forget it once the summary shows.
@@ -366,6 +373,8 @@ export function Learn() {
             </p>
           </div>
           <section
+            key={introCard!.id}
+            ref={introRef}
             data-testid="intro-card"
             className={`${studyCard} touch-pan-y`}
             aria-live="polite"

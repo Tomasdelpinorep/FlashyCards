@@ -14,9 +14,9 @@ export type ThemeInfo = {
 }
 
 export const THEMES = [
-  { id: 'system', label: 'System', dark: null, bg: '#ffffff', accent: '#09090b' },
-  { id: 'light', label: 'Light', dark: false, bg: '#ffffff', accent: '#18181b' },
-  { id: 'dark', label: 'Dark', dark: true, bg: '#09090b', accent: '#f4f4f5' },
+  { id: 'system', label: 'System', dark: null, bg: '#ffffff', accent: '#1d4ed8' },
+  { id: 'light', label: 'Light', dark: false, bg: '#ffffff', accent: '#1d4ed8' },
+  { id: 'dark', label: 'Dark', dark: true, bg: '#09090b', accent: '#93c5fd' },
   { id: 'sepia', label: 'Sepia', dark: false, bg: '#f4ecd8', accent: '#7a4a24' },
   { id: 'solarized', label: 'Solarized Light', dark: false, bg: '#fdf6e3', accent: '#1f72ad' },
   { id: 'nord', label: 'Nord', dark: true, bg: '#2e3440', accent: '#88c0d0' },

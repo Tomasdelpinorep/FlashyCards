@@ -43,6 +43,26 @@ export const DEFAULT_SRS_CONFIG: SrsConfig = {
 /** Cards due within this window count as due now (PLAN section 4: learn-ahead 20 minutes). */
 export const LEARN_AHEAD_MS = 20 * 60_000
 
+/**
+ * How well a word is known (Home's deck card and a word's page; docs/DECISIONS.md "Memory
+ * strength"): from FSRS stability, roughly how many days the word would still be remembered (90 %
+ * chance). Steady, unlike today's recall chance, which drops every day a word waits.
+ * - new: never studied; weak: in a learning step (just learnt or missed) or stability under 3 days;
+ *   practice: 3 to 10 days; strong: 10 to 30 days; mastered: 30 days or more.
+ */
+export type Strength = 'new' | 'weak' | 'practice' | 'strong' | 'mastered'
+export const STRENGTH_ORDER: readonly Strength[] = ['new', 'weak', 'practice', 'strong', 'mastered']
+/** Stability (days) where each group starts. The SQL in db/cards.ts deckStats uses the same numbers. */
+export const STRENGTH_DAYS = { practice: 3, strong: 10, mastered: 30 } as const
+
+export function strengthOf(f: Pick<SrsFields, 'state' | 'stability'>): Strength {
+  if (f.state === 0) return 'new'
+  if (f.state === 1 || f.state === 3 || f.stability < STRENGTH_DAYS.practice) return 'weak'
+  if (f.stability < STRENGTH_DAYS.strong) return 'practice'
+  if (f.stability < STRENGTH_DAYS.mastered) return 'strong'
+  return 'mastered'
+}
+
 const DAY_MS = 86_400_000
 
 /** The FSRS columns of a `cards` row (timestamps in ms). */

@@ -14,7 +14,7 @@ import { DEFAULT_USER_SETTINGS, type StudyDirection } from '../../shared/schemas
 import { formatInterval, loadSrs, previewIntervals, type Grade, type Srs } from '../../shared/srs'
 import { NoDecks } from '../components/NoDecks'
 import { AnswerCard } from '../components/AnswerCard'
-import { btnSecondary, card as cardClass, ErrorText, hideWhileTyping, muted, Screen } from '../components/ui'
+import { btnPrimary, btnSecondary, card as cardClass, ErrorText, hideWhileTyping, muted, Screen } from '../components/ui'
 import { useCurrentDeck } from '../lib/deck'
 import { autoSwitch, autoTimes, useSwitch } from '../lib/handsFree'
 import { enqueueReview, useMe, useReviewQueue, useUpdateMe } from '../lib/queries'
@@ -38,7 +38,10 @@ const M = messages(
     allDone: 'All done',
     nextCard: (when: string) => ` · Next card ${when}`,
     summary: (n: number, pct: number) => `${n} ${n === 1 ? 'card' : 'cards'} reviewed · ${pct}% correct`,
-    nothing: 'Nothing to review yet. Words you study will show up here.',
+    nothingDue: 'Nothing due right now',
+    noWords: 'No words to train yet',
+    nothing: 'Add some words; they show up here to practise straight away.',
+    addWords: 'Add words',
     practice: 'Practice anyway',
   },
   {
@@ -56,7 +59,10 @@ const M = messages(
     allDone: 'Todo hecho',
     nextCard: (when) => ` · Siguiente tarjeta ${when}`,
     summary: (n, pct) => `${n} ${n === 1 ? 'tarjeta repasada' : 'tarjetas repasadas'} · ${pct}% correctas`,
-    nothing: 'Todavía no hay nada que repasar. Aquí aparecerán las palabras que estudies.',
+    nothingDue: 'Nada pendiente ahora mismo',
+    noWords: 'Todavía no hay palabras para repasar',
+    nothing: 'Añade algunas palabras; aparecen aquí para practicarlas enseguida.',
+    addWords: 'Añadir palabras',
     practice: 'Practicar de todos modos',
   },
 )
@@ -288,16 +294,27 @@ function AllDone({
   const ui = useUiLang()
   const next = nextDue === null ? null : nextDue <= now ? t.now : t.inTime(formatInterval(nextDue - now, ui))
   const accuracy = session.reviewed > 0 ? Math.round((100 * session.correct) / session.reviewed) : null
+  // "All done" only after a session; with nothing reviewed it says why there is nothing here.
+  const title = session.reviewed > 0 ? t.allDone : canPracticeAhead ? t.nothingDue : t.noWords
   return (
     <section className={`${cardClass} flex flex-col gap-3 text-center`}>
-      <p className="text-xl font-semibold">{t.allDone}
-        {next ? t.nextCard(next) : ''}</p>
+      <p className="text-xl font-semibold">
+        {title}
+        {next ? t.nextCard(next) : ''}
+      </p>
       {accuracy !== null && (
         <p className={muted}>
           {t.summary(session.reviewed, accuracy)}
         </p>
       )}
-      {!canPracticeAhead && session.reviewed === 0 && <p className={muted}>{t.nothing}</p>}
+      {!canPracticeAhead && session.reviewed === 0 && (
+        <>
+          <p className={muted}>{t.nothing}</p>
+          <Link to="/add" className={btnPrimary}>
+            {t.addWords}
+          </Link>
+        </>
+      )}
       {canPracticeAhead && (
         <button type="button" className={btnSecondary} onClick={onPractice}>
           {t.practice}

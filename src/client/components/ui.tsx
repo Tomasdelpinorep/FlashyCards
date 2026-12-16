@@ -4,11 +4,11 @@ import type { ReactNode } from 'react'
 import { articleColor, highlightSegments } from '../../shared/display'
 
 export const btnPrimary =
-  'inline-flex h-12 w-full items-center justify-center rounded-xl bg-accent px-4 font-medium text-on-accent active:scale-[0.99] disabled:opacity-40'
+  'inline-flex h-12 w-full items-center justify-center rounded-xl bg-accent px-4 font-medium text-on-accent transition duration-150 ease-out active:scale-[0.98] disabled:opacity-40'
 export const btnSecondary =
-  'inline-flex h-12 w-full items-center justify-center rounded-xl border border-zinc-300 px-4 font-medium active:scale-[0.99] disabled:opacity-40 dark:border-zinc-700'
+  'inline-flex h-12 w-full items-center justify-center rounded-xl border border-zinc-300 px-4 font-medium transition duration-150 ease-out active:scale-[0.98] active:bg-zinc-100 disabled:opacity-40 dark:border-zinc-700 dark:active:bg-zinc-900'
 export const btnSmall =
-  'inline-flex h-11 items-center justify-center rounded-lg border border-zinc-300 px-3 text-sm font-medium disabled:opacity-40 dark:border-zinc-700'
+  'inline-flex h-11 items-center justify-center rounded-lg border border-zinc-300 px-3 text-sm font-medium transition duration-150 ease-out active:scale-[0.97] disabled:opacity-40 dark:border-zinc-700'
 export const input =
   'w-full rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-base outline-none focus:border-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:focus:border-zinc-100'
 export const card = 'rounded-2xl border border-zinc-200 p-4 dark:border-zinc-800'
@@ -32,14 +32,36 @@ export const studyFooter = 'flex shrink-0 flex-col justify-end gap-2'
  * A screen with its title. `fill` (Learn, Train) pins it to the viewport between the top and the
  * TabBar, so a study card takes the free height and the buttons under it never move.
  */
-export function Screen({ title, children, action, fill }: { title: string; children: ReactNode; action?: ReactNode; fill?: boolean }) {
+export function Screen({
+  title,
+  children,
+  action,
+  fill,
+  className = '',
+  heading,
+}: {
+  title: string
+  children: ReactNode
+  action?: ReactNode
+  fill?: boolean
+  /** Replaces the title text in the h1, centred (Home's logo); `title` stays its fallback name. */
+  heading?: ReactNode
+  /** Extra classes for the (non-fill) screen column. */
+  className?: string
+}) {
   if (fill) return <FillScreen title={title} action={action}>{children}</FillScreen>
   return (
-    <div className="flex flex-col gap-4">
-      <header className="flex min-h-11 shrink-0 items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        {action}
-      </header>
+    <div className={`stagger flex flex-col gap-4 ${className}`}>
+      {heading ? (
+        <header className="flex shrink-0 justify-center">
+          <h1>{heading}</h1>
+        </header>
+      ) : (
+        <header className="flex min-h-11 shrink-0 items-center justify-between gap-3">
+          <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+          {action}
+        </header>
+      )}
       {children}
     </div>
   )
@@ -56,7 +78,7 @@ function FillScreen({ title, children, action }: { title: string; children: Reac
     <div
       data-keyboard={keyboard.open ? 'open' : 'closed'}
       style={keyboard.open ? { top: keyboard.top, height: keyboard.height, bottom: 'auto' } : undefined}
-      className={`group/screen fixed inset-x-0 top-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] mx-auto flex w-full max-w-[480px] flex-col overflow-y-auto px-4 ${
+      className={`group/screen stagger fixed inset-x-0 top-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] mx-auto flex w-full max-w-[480px] flex-col overflow-y-auto px-4 ${
         keyboard.open ? 'gap-2 pt-2 pb-2' : 'gap-4 pt-6 pb-3'
       }`}
     >
@@ -112,5 +134,42 @@ export function Sentence({ text, className = '' }: { text: string | null | undef
         ),
       )}
     </p>
+  )
+}
+
+/**
+ * A card that opens and closes (a native <details>): a 44 px heading row with a chevron that turns
+ * when open. Used to fold long or rarely needed content (Settings' Auto mode, the How-to sections).
+ */
+export function Disclosure({
+  title,
+  children,
+  defaultOpen = false,
+  id,
+}: {
+  title: ReactNode
+  children: ReactNode
+  defaultOpen?: boolean
+  id?: string
+}) {
+  return (
+    <details id={id} className={`group/disclosure ${card} py-2`} open={defaultOpen}>
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-lg font-semibold [&::-webkit-details-marker]:hidden">
+        <span>{title}</span>
+        <svg
+          viewBox="0 0 24 24"
+          className="h-5 w-5 shrink-0 text-zinc-500 transition-transform duration-200 group-open/disclosure:rotate-180 dark:text-zinc-400"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </summary>
+      <div className="flex animate-fade flex-col gap-3 pt-1 pb-2">{children}</div>
+    </details>
   )
 }

@@ -40,11 +40,17 @@ import { AnswerInput, PAUSE_MS, type AnswerResult } from './AnswerInput'
 import { AutoProgress, CardBack, CardFront, GradeButtons, GradeSummary, useGradeNames } from './StudyCard'
 import { btnPrimary, btnSecondary, studyCard, studyFooter, studyFooterMinH } from './ui'
 import { messages, useT, useUiLang } from '../lib/i18n'
+import { useScrollHint } from '../lib/motion'
 
 const M = messages(
   {
     theAnswerIs: (a: string) => `The answer is ${a}`,
     correct: '✓ Correct',
+    // Short headings over the "Your answer / Correct" comparison, which already shows the answer.
+    notQuite: 'Not quite',
+    almost: 'Almost: check the spelling',
+    missingArticle: 'Missing the article',
+    wrongArticle: 'Wrong article',
     card: 'Card',
     announce: (status: string, grade: string) => `${status}. Grade: ${grade}`,
     showAnswer: 'Show answer',
@@ -57,6 +63,10 @@ const M = messages(
   {
     theAnswerIs: (a) => `La respuesta es ${a}`,
     correct: '✓ ¡Correcto!',
+    notQuite: 'No exactamente',
+    almost: 'Casi: revisa la ortografía',
+    missingArticle: 'Falta el artículo',
+    wrongArticle: 'Artículo incorrecto',
     card: 'Tarjeta',
     announce: (status, grade) => `${status}. Nota: ${grade}`,
     showAnswer: 'Ver respuesta',
@@ -154,6 +164,7 @@ export function AnswerCard({
   const [settled, setSettled] = useState(false)
   const nextRef = useRef<HTMLButtonElement>(null)
   const cardRef = useRef<HTMLElement>(null)
+  useScrollHint(cardRef)
   const flipOut = useRef<Animation | null>(null)
   const left = useRef(false)
   const shownOnce = useRef(false)
@@ -328,6 +339,21 @@ export function AnswerCard({
       ? verdictText(result, ui)
       : t.theAnswerIs(expected.primary)
     : ''
+  // What the card shows: short when the comparison below already has the answer; `status` (the full
+  // sentence) stays for screen readers.
+  const heading = !revealed
+    ? ''
+    : !result || !result.input.trim()
+      ? t.theAnswerIs(expected.primary)
+      : result.verdict === 'correct'
+        ? t.correct
+        : result.verdict === 'typo'
+          ? t.almost
+          : result.verdict === 'missing-article'
+            ? t.missingArticle
+            : result.verdict === 'wrong-article'
+              ? t.wrongArticle
+              : t.notQuite
   const timeMs = result ? result.timing.thinkMs + (result.timing.typeMs ?? 0) : null
   const canClaimRight = !!result && result.verdict !== 'correct'
   const tone =
@@ -340,13 +366,14 @@ export function AnswerCard({
   return (
     <>
       <section ref={cardRef} data-testid="study-card" aria-label={t.card} tabIndex={0} className={studyCard}>
-        <div className="my-auto flex flex-col gap-4">
+        {/* Keyed by side, so the flip fades the back in. */}
+        <div key={revealed && flipped ? 'back' : 'front'} className="my-auto flex animate-fade flex-col gap-4">
         {!revealed || !flipped ? (
           <CardFront faces={faces} lang={targetLang} />
         ) : (
           <>
             <p className={`text-lg font-semibold ${tone}`} data-testid="verdict">
-              {result?.verdict === 'correct' ? t.correct : status}
+              {heading}
             </p>
             {result && result.verdict !== 'correct' && result.input.trim() && <AnswerDiff input={result.input} expected={result.shown} />}
             <CardBack
@@ -364,7 +391,7 @@ export function AnswerCard({
       </p>
 
       {/* Tall enough for either state, so the card keeps its size when it flips. */}
-      <div className={`${studyFooter} ${studyFooterMinH}`}>
+      <div className={`${studyFooter} ${studyFooterMinH} stagger`}>
       {!revealed ? (
         <>
           <AnswerInput

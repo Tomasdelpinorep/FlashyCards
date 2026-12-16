@@ -28,6 +28,8 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     // Reviews post `reviewedAt` from the browser clock; keep the default locale/timezone stable.
     locale: 'en-US',
+    // No animations: steady screenshots, and axe never checks contrast mid-fade.
+    contextOptions: { reducedMotion: 'reduce' },
   },
   projects: [
     { name: 'mobile', use: { ...devices['Pixel 7'] } },

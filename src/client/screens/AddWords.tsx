@@ -252,7 +252,7 @@ function SuggestTab({ deckId, targetLang, tabs }: TabProps) {
         <GenerationBanner deckId={deckId} stats={stats.data} />
         <GenerationDuplicates targetLang={targetLang} />
         {canLearn(result, stats.data) && (
-          <Link to="/learn" className={btnPrimary}>
+          <Link to="/learn?all=1" className={btnPrimary}>
             {t.learnNow}
           </Link>
         )}
@@ -368,7 +368,7 @@ function ImportTab({ deckId, sourceLang, targetLang, tabs, importToTrain }: TabP
         <GenerationDuplicates targetLang={targetLang} />
         {(importToTrain ? canTrain(result, stats.data) : canLearn(result, stats.data)) ? (
           <>
-            <Link to={importToTrain ? '/train' : '/learn'} className={btnPrimary}>
+            <Link to={importToTrain ? '/train' : '/learn?all=1'} className={btnPrimary}>
               {importToTrain ? t.trainNow : t.learnNow}
             </Link>
             <Link to="/words" className={btnSecondary}>

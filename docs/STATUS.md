@@ -36,6 +36,10 @@ Last updated: 2026-11-27
 - **Imports go to Train** (`DECISIONS.md` "Imports go to Train"): imported words skip Learn in new
   decks (`cards.skip_learn`, migration 0007); existing decks keep Learn unless switched in Settings.
 
+- **Home redesign** (`DECISIONS.md` "Home deck card", "One Learn button"): a "Your deck" card with a
+  colour bar and five memory-strength groups (New, Weak, Needs practice, Strong, Mastered) instead of six tiles;
+  one "Learn new · N" button (all ready new words, safe to leave midway); How-to link at the bottom.
+
 ## Next steps, in order
 1. Push the M8+M9 commit. It is committed on `main` but not pushed, and not deployed.
    - It covers card edit and suspend, the About page, the Settings toggles, the PWA manifest (no service worker), the QA fixes and the en→es check (`DECISIONS.md` "M8+M9").

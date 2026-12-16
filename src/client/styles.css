@@ -9,21 +9,25 @@
  */
 @custom-variant dark (&:where([data-dark], [data-dark] *));
 
-/* The primary action colour (primary buttons, switches, the selected theme). */
+/*
+ * The primary action colour (primary buttons, switches, the selected theme). Light and Dark use the
+ * logo's blue (docs/DECISIONS.md "Blue accent"): blue-700 with white text (AA), blue-300 with
+ * near-black text in dark mode (AA). The other themes set their own.
+ */
 @theme inline {
   --color-accent: var(--accent);
   --color-on-accent: var(--on-accent);
 }
 
 :root {
-  --accent: var(--color-zinc-900);
+  --accent: var(--color-blue-700);
   --on-accent: var(--color-white);
   color-scheme: light;
   background-color: var(--color-white);
 }
 :root[data-dark] {
-  --accent: var(--color-zinc-100);
-  --on-accent: var(--color-zinc-900);
+  --accent: var(--color-blue-300);
+  --on-accent: var(--color-zinc-950);
   color-scheme: dark;
   background-color: var(--color-zinc-950);
 }
@@ -132,4 +136,77 @@
   border-bottom: 2px solid #e7a614;
   z-index: 60;
   pointer-events: none;
+}
+
+/*
+ * Motion (docs/DECISIONS.md "Animations"): short, small and never in the way. Screens cascade in
+ * (`.stagger`: each direct child fades and rises 8px, 40 ms after the previous one), so anything a
+ * screen adds later (a banner, the next study card, the revealed answer) enters the same way.
+ * Only opacity and transform are animated (cheap on phones). Reduced motion turns it all off.
+ */
+@theme {
+  --animate-enter: enter 280ms cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
+  --animate-fade: fade 220ms ease-out backwards;
+  --animate-grow-x: grow-x 700ms cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
+
+  @keyframes enter {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes grow-x {
+    from {
+      transform: scaleX(0);
+    }
+  }
+}
+
+.stagger > * {
+  animation: var(--animate-enter);
+}
+.stagger > :nth-child(2) { animation-delay: 40ms; }
+.stagger > :nth-child(3) { animation-delay: 80ms; }
+.stagger > :nth-child(4) { animation-delay: 120ms; }
+.stagger > :nth-child(5) { animation-delay: 160ms; }
+.stagger > :nth-child(6) { animation-delay: 200ms; }
+.stagger > :nth-child(7) { animation-delay: 240ms; }
+.stagger > :nth-child(n + 8) { animation-delay: 280ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+/* The logo's entrance (components/Logo.tsx): the card flips over once, from its back to its front; the arrow fades in. */
+.logo-flip {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: logo-flip 800ms cubic-bezier(0.45, 0, 0.2, 1) 150ms backwards;
+}
+.logo-arrow {
+  animation: fade 400ms ease-out 450ms backwards;
+}
+@keyframes logo-flip {
+  from {
+    transform: scaleX(-1);
+  }
+  50% {
+    transform: scaleX(0.08);
+  }
+}
+
+/* A scrolling study card with more below (lib/motion.ts useScrollHint): its bottom edge fades out. */
+[data-more='true'] {
+  mask-image: linear-gradient(to bottom, black calc(100% - 2rem), transparent);
 }

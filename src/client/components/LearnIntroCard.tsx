@@ -70,7 +70,8 @@ export function LearnIntroCard({
   const pos = card.content?.pos
   const posLabel = pos && ui === 'es' ? (POS_ES[pos] ?? pos) : pos
   return (
-    <div className="my-auto flex flex-col gap-4">
+    // stagger: the word, grammar and example of step 2 cascade in.
+    <div className="stagger my-auto flex flex-col gap-4">
       <div>
         <p className={step === 0 ? 'text-3xl font-semibold tracking-tight' : 'text-lg text-zinc-600 dark:text-zinc-300'}>{intro.translation}</p>
         {step === 0 && <Sentence text={intro.exampleSource} className="mt-3 text-lg text-zinc-600 dark:text-zinc-300" />}

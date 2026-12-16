@@ -362,6 +362,13 @@ export type DeckStats = {
   learning: number
   /** Ready cards in Review. */
   review: number
+  /** Memory strength of ready cards (srs.ts strengthOf; Home's deck card): never studied (in Learn or imported straight to Train)… */
+  unstudied: number
+  /** …weak (a learning step, or stability under 3 days), needs practice (3–10), strong (10–30), mastered (30+). */
+  weak: number
+  practice: number
+  strong: number
+  mastered: number
   /** Ready, already-studied cards due now, including the 20-minute learn-ahead (what Train shows). */
   dueNow: number
   /** Ready, already-studied cards due before the end of the user's local day. */

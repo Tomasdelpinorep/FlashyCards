@@ -4,7 +4,7 @@ import { MAX_IMPORT_ROWS } from '../../shared/parseImport'
 import { GRADE_LABELS } from '../../shared/srs'
 import { LEARN_GROUP_SIZE } from '../lib/learnSession'
 import { messages, useT, useUiLang } from '../lib/i18n'
-import { card, muted, Screen } from '../components/ui'
+import { card, Disclosure, muted, Screen } from '../components/ui'
 
 const M = messages({ title: 'How to use the app', home: 'Home' }, { title: 'Cómo se usa la app', home: 'Inicio' })
 
@@ -41,12 +41,55 @@ function HowToEn() {
         and an example sentence for each one, and then it shows you each word again just before you're likely to forget it.
       </p>
 
+      <QuickStart
+        title="Quick start"
+        steps={[
+          <>
+            <B>Add words</B> from Home: the most common words first, or your own.
+          </>,
+          <>
+            <B>Learn new</B> introduces them one by one, with a quick check after every {LEARN_GROUP_SIZE}.
+          </>,
+          <>
+            <B>Train</B> a little every day: it brings back each word just before you'd forget it.
+          </>,
+        ]}
+      />
+
       <Section title="Decks">
         <p>
           A deck holds the words you're learning in one language. To make one, tap <B>Create a deck</B> (or <B>New deck</B> in Settings),
           give it a name and choose the language under <B>I'm learning</B>. You learn from the app's language (see Language below).
         </p>
         <p>If you have more than one deck, switch between them with the menu at the top of Home. Decks can be deleted in Settings.</p>
+      </Section>
+
+      <Section title="Your deck on Home">
+        <p>
+          Home shows how many words your deck has and how well you know them, with a colour bar. Every word you can study is in
+          exactly one group, by how long you'd likely still remember it:
+        </p>
+        <ul className="list-disc space-y-1 pl-5">
+          <li>
+            <B>New</B>: you haven't studied it yet.
+          </li>
+          <li>
+            <B>Weak</B>: just learnt or recently missed; you'd likely forget it within a few days.
+          </li>
+          <li>
+            <B>Needs practice</B>: you'd remember it for a few days to a week.
+          </li>
+          <li>
+            <B>Strong</B>: you'd remember it for weeks.
+          </li>
+          <li>
+            <B>Mastered</B>: you'd remember it for a month or more.
+          </li>
+        </ul>
+        <p>
+          Words move up each time you remember them in Train, and drop back to Weak when you miss them. The Words list and each word's
+          page show the same colours.
+        </p>
       </Section>
 
       <Section title="Adding words">
@@ -98,10 +141,10 @@ function HowToEn() {
           <B>Quick check</B> tests the group, the same way as Train.
         </p>
         <p>
-          There's a daily limit for new words so reviews don't pile up. When you reach it, Home says <B>Daily limit reached</B>; you can
-          still tap <B>Learn 5 more</B> if you want to (choose how many under <B>Words per “Learn more”</B> in Settings), or{' '}
-          <B>Learn all</B> to take every new word that's ready (up to 200 at once). Both are also offered when you finish a
-          session.
+          The button shows how many new words are ready, and a session takes all of them (up to 200 at once). You can stop
+          whenever you like: tap <B>Done</B> or close the app. Every answer so far is saved, and the next time you tap{' '}
+          <B>Learn new</B> you carry on with the words you haven't done yet. When you finish a session you can also tap{' '}
+          <B>Learn 5 more</B> (choose how many under <B>Words per “Learn more”</B> in Settings).
         </p>
       </Section>
 
@@ -151,7 +194,7 @@ function HowToEn() {
           back of a card, <B>Listen</B> reads the word and sentence aloud, and <B>Pronunciation video</B> opens a YouTube search for
           videos of a native speaker saying the word. A session holds up to 50 cards (change it under{' '}
           <B>Cards per Train session</B> in Settings): the words that are due come first, and any room left is filled with new
-          words you haven't learned yet, oldest first, so you work through a big import without waiting for Learn's daily limit.
+          words you haven't learned yet, oldest first, so you work through a big import without going through Learn first.
           When nothing is left you'll see <B>All done</B>, and <B>Practice anyway</B> starts another session: new words first, then
           the words you're most likely to have forgotten (not the ones you just got right).
         </p>
@@ -169,6 +212,10 @@ function HowToEn() {
         <p>
           The <B>Words</B> tab lists everything in the deck. Search, or filter by All, Preparing, Ready, Needs meaning, Suspended or Duplicates.
           Tap a word to open its page.
+        </p>
+        <p>
+          A coloured dot next to each ready word shows how well you know it (the groups from Home). A word's page says the same in
+          words, with when it comes back in Train, for example “Strong · next review in 12d”.
         </p>
         <p>On a word's page you can:</p>
         <ul className="list-disc space-y-1 pl-5">
@@ -257,6 +304,21 @@ function HowToEs() {
         una traducción y una frase de ejemplo para cada una, y luego te vuelve a mostrar cada palabra justo antes de que se te olvide.
       </p>
 
+      <QuickStart
+        title="Para empezar"
+        steps={[
+          <>
+            <B>Añade palabras</B> desde Inicio: primero las más comunes, o las tuyas.
+          </>,
+          <>
+            <B>Aprender nuevas</B> te las presenta una a una, con un repaso rápido cada {LEARN_GROUP_SIZE}.
+          </>,
+          <>
+            <B>Repasa</B> un poco cada día: cada palabra vuelve justo antes de que se te olvide.
+          </>,
+        ]}
+      />
+
       <Section title="Mazos">
         <p>
           Un mazo guarda las palabras que estás aprendiendo de un idioma. Para crear uno, toca <B>Crear un mazo</B> (o{' '}
@@ -264,6 +326,34 @@ function HowToEs() {
           la app (mira Idioma, más abajo).
         </p>
         <p>Si tienes más de un mazo, cambia de uno a otro con el menú de arriba en Inicio. Los mazos se pueden borrar en Ajustes.</p>
+      </Section>
+
+      <Section title="Tu mazo en Inicio">
+        <p>
+          Inicio muestra cuántas palabras tiene tu mazo y lo bien que te las sabes, con una barra de colores. Cada palabra que
+          puedes estudiar está en un solo grupo, según cuánto tiempo la recordarías:
+        </p>
+        <ul className="list-disc space-y-1 pl-5">
+          <li>
+            <B>Nuevas</B>: todavía no la has estudiado.
+          </li>
+          <li>
+            <B>Débiles</B>: recién aprendida o fallada hace poco; probablemente la olvidarías en pocos días.
+          </li>
+          <li>
+            <B>Por reforzar</B>: la recordarías entre unos días y una semana.
+          </li>
+          <li>
+            <B>Sólidas</B>: la recordarías durante semanas.
+          </li>
+          <li>
+            <B>Dominadas</B>: la recordarías un mes o más.
+          </li>
+        </ul>
+        <p>
+          Las palabras suben cada vez que las recuerdas en Repasar, y vuelven a Débiles cuando las fallas. La lista de Palabras y la
+          página de cada palabra usan los mismos colores.
+        </p>
       </Section>
 
       <Section title="Añadir palabras">
@@ -318,10 +408,10 @@ function HowToEs() {
           saltarte una palabra. Después, una <B>Comprobación rápida</B> pone a prueba el grupo, igual que en Repasar.
         </p>
         <p>
-          Hay un límite diario de palabras nuevas para que no se acumulen los repasos. Cuando llegas a él, Inicio dice{' '}
-          <B>Límite diario alcanzado</B>; aun así puedes tocar <B>Aprender 5 más</B> si quieres (elige cuántas en{' '}
-          <B>Palabras por “Aprender más”</B> en Ajustes), o <B>Aprender todas</B> para coger todas las palabras nuevas listas (hasta
-          200 de una vez). Las dos opciones también aparecen al terminar una sesión.
+          El botón muestra cuántas palabras nuevas están listas, y una sesión las coge todas (hasta 200 de una vez). Puedes parar
+          cuando quieras: toca <B>Hecho</B> o cierra la app. Todas tus respuestas quedan guardadas, y la próxima vez que toques{' '}
+          <B>Aprender nuevas</B> sigues con las palabras que te faltan. Al terminar una sesión también puedes tocar{' '}
+          <B>Aprender 5 más</B> (elige cuántas en <B>Palabras por “Aprender más”</B> en Ajustes).
         </p>
       </Section>
 
@@ -372,8 +462,8 @@ function HowToEs() {
           de una tarjeta, <B>Escuchar</B> lee en voz alta la palabra y la frase, y <B>Vídeo de pronunciación</B> abre una búsqueda en
           YouTube de vídeos de un hablante nativo diciendo la palabra. Una sesión tiene hasta 50 tarjetas (cámbialo en{' '}
           <B>Tarjetas por sesión de Repasar</B>, en Ajustes): primero van las palabras pendientes, y el espacio que quede se llena con
-          palabras nuevas que aún no has aprendido, empezando por las más antiguas, así avanzas por una importación grande sin esperar
-          al límite diario de Aprender. Cuando no queda nada verás <B>Todo hecho</B>, y <B>Practicar de todos modos</B> empieza otra
+          palabras nuevas que aún no has aprendido, empezando por las más antiguas, así avanzas por una importación grande sin pasar
+          antes por Aprender. Cuando no queda nada verás <B>Todo hecho</B>, y <B>Practicar de todos modos</B> empieza otra
           sesión: primero palabras nuevas y luego las que es más probable que hayas olvidado (no las que acabas de acertar).
         </p>
         <p className={muted}>
@@ -393,6 +483,10 @@ function HowToEs() {
         <p>
           La pestaña <B>Palabras</B> muestra todo lo que hay en el mazo. Busca, o filtra por Todas, Preparando, Listas, Falta el
           significado, Suspendidas o Duplicadas. Toca una palabra para abrir su página.
+        </p>
+        <p>
+          Un punto de color junto a cada palabra lista indica lo bien que te la sabes (los grupos de Inicio). La página de la palabra
+          lo dice con palabras, junto con cuándo vuelve en Repasar, por ejemplo “Sólida · próximo repaso en 12d”.
         </p>
         <p>En la página de una palabra puedes:</p>
         <ul className="list-disc space-y-1 pl-5">
@@ -474,11 +568,33 @@ function HowToEs() {
   )
 }
 
+/** A topic, folded until tapped so the page reads as a list of topics. */
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className={`${card} flex flex-col gap-2 text-sm leading-relaxed`}>
+    <Disclosure title={<h2 className="text-base font-semibold">{title}</h2>}>
+      <div className="flex flex-col gap-2 text-sm leading-relaxed">{children}</div>
+    </Disclosure>
+  )
+}
+
+/** The three steps that cover most use, open at the top of the page. */
+function QuickStart({ title, steps }: { title: string; steps: ReactNode[] }) {
+  return (
+    <section className={`${card} flex flex-col gap-3 border-blue-200 bg-blue-50/60 dark:border-blue-900 dark:bg-blue-950/30`}>
       <h2 className="text-base font-semibold">{title}</h2>
-      {children}
+      <ol className="flex flex-col gap-2 text-sm leading-relaxed">
+        {steps.map((step, i) => (
+          <li key={i} className="flex gap-3">
+            <span
+              className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-semibold text-on-accent"
+              aria-hidden="true"
+            >
+              {i + 1}
+            </span>
+            <span>{step}</span>
+          </li>
+        ))}
+      </ol>
     </section>
   )
 }

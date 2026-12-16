@@ -11,7 +11,7 @@ import type {
   LearnQueueResponse,
   ReviewQueueResponse,
 } from '../../shared/schemas'
-import { LEARN_AHEAD_MS, type SrsFields } from '../../shared/srs'
+import { LEARN_AHEAD_MS, STRENGTH_DAYS, type SrsFields } from '../../shared/srs'
 import { parseJsonArray } from './util'
 
 export type CardRow = {
@@ -395,6 +395,11 @@ export async function deckStats(
          COALESCE(SUM(status = 'ready' AND state = 0 AND skip_learn = 0), 0) AS "new",
          COALESCE(SUM(status = 'ready' AND state IN (1, 3)), 0) AS learning,
          COALESCE(SUM(status = 'ready' AND state = 2), 0) AS review,
+         COALESCE(SUM(status = 'ready' AND state = 0), 0) AS unstudied,
+         COALESCE(SUM(status = 'ready' AND state <> 0 AND (state IN (1, 3) OR stability < ${STRENGTH_DAYS.practice})), 0) AS weak,
+         COALESCE(SUM(status = 'ready' AND state = 2 AND stability >= ${STRENGTH_DAYS.practice} AND stability < ${STRENGTH_DAYS.strong}), 0) AS practice,
+         COALESCE(SUM(status = 'ready' AND state = 2 AND stability >= ${STRENGTH_DAYS.strong} AND stability < ${STRENGTH_DAYS.mastered}), 0) AS strong,
+         COALESCE(SUM(status = 'ready' AND state = 2 AND stability >= ${STRENGTH_DAYS.mastered}), 0) AS mastered,
          COALESCE(SUM(status = 'ready' AND (state <> 0 OR skip_learn = 1) AND due <= ?1), 0) AS dueNow,
          COALESCE(SUM(status = 'ready' AND (state <> 0 OR skip_learn = 1) AND due < ?2), 0) AS dueToday,
          COALESCE(SUM(status = 'duplicate'), 0) AS duplicates,
