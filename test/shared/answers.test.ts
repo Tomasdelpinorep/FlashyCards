@@ -4,7 +4,7 @@
  * that decide right / wrong are here; wording, diffs and speech variants are not tested.
  */
 import { describe, expect, it } from 'vitest'
-import { checkAnswer, type Expected } from '../../src/shared/answerCheck'
+import { checkAnswer, isSkipCommand, type Expected } from '../../src/shared/answerCheck'
 import { capTiming, gradeFromTiming } from '../../src/shared/answerTiming'
 import { termKey } from '../../src/shared/normalize'
 
@@ -41,6 +41,22 @@ describe('answer checking', () => {
     expect(verdict('   ', hund)).toBe('wrong')
     expect(verdict('der', hund, 'de', 'live')).toBe('pending')
     expect(verdict('der Hun', hund, 'de', 'live')).toBe('pending')
+  })
+
+  it('"skip" skips the card, unless it is the answer (else a right answer is graded Again)', () => {
+    const en = (primary: string, ...alternatives: string[]): Expected => ({ primary, alternatives, isNoun: false, article: null })
+    for (const s of ['skip', ' Skip. ', 'saltar']) {
+      expect(isSkipCommand([s], en('dog'), 'en')).toBe(true)
+      expect(isSkipCommand([s], hund, 'de')).toBe(true)
+    }
+    for (const s of ['skip rope', 'skipping', '', ' ']) expect(isSkipCommand([s], en('dog'), 'en')).toBe(false)
+    for (const e of [en('skip'), en('to skip'), en('to leave out', 'to jump; to skip')]) {
+      expect(isSkipCommand(['skip'], e, 'en')).toBe(false)
+      expect(verdict('skip', e, 'en')).toBe('correct')
+    }
+    expect(isSkipCommand(['saltar'], en('saltar'), 'es')).toBe(false)
+    // Speech alternatives: a right answer among them wins.
+    expect(isSkipCommand(['skip', 'dog'], en('dog'), 'en')).toBe(false)
   })
 
   it('composed and decomposed umlauts give the same word key (else the same word is added twice)', () => {

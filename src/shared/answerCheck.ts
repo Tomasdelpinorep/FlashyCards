@@ -172,6 +172,18 @@ export function checkAnyAnswer(inputs: readonly string[], expected: Expected, la
   return best!
 }
 
+/** Words that skip the card, whatever the app or answer language (the recognizer may run in any of them). */
+const SKIP_COMMANDS: readonly string[] = ['skip', 'saltar']
+
+/**
+ * Whether the learner asked to skip the card: one input is, as a whole, a command word ("Skip.",
+ * not "skip rope"). The answer comes first: when the input is (or nearly is) an accepted answer
+ * (überspringen -> "to skip"), it is never the command.
+ */
+export function isSkipCommand(inputs: readonly string[], expected: Expected, lang: string): boolean {
+  return inputs.some((s) => SKIP_COMMANDS.includes(basic(s))) && checkAnyAnswer(inputs, expected, lang, 'final').verdict === 'wrong'
+}
+
 /** The default grade of a verdict: correct Good, typo Hard, anything else Again. */
 export function gradeForVerdict(v: Verdict): Grade {
   return v === 'correct' ? 3 : v === 'typo' ? 2 : 1

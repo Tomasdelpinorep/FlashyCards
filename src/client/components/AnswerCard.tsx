@@ -5,6 +5,7 @@
  * - A live-correct answer flips at once (no Enter); it waits there (Enter / Next moves on) so
  *   the learner can read the back.
  * - Enter with any other answer, or "Show answer", flips with the reason and a diff.
+ * - Skipping (AnswerInput: Enter on an empty box, or typing / saying "skip") is "Show answer".
  * - The grade is automatic (src/shared/answerTiming.ts): wrong Again, typo Hard, a right answer
  *   Hard / Good / Easy from the think and typing time against the per-device calibration
  *   (lib/answerTiming.ts), which the answer then updates. The card shows it ("Good · 2.1 s");
@@ -399,6 +400,7 @@ export function AnswerCard({
             lang={lang}
             kind={lang === targetLang ? 'word' : 'meaning'}
             onResult={reveal}
+            onSkip={() => reveal(null)}
             onActivity={onActivity}
           />
           <button
@@ -415,7 +417,17 @@ export function AnswerCard({
         </>
       ) : (
         <>
-          <button ref={nextRef} type="button" className={btnPrimary} disabled={!canGrade} onClick={() => leave(revealed.grade)}>
+          <button
+            ref={nextRef}
+            type="button"
+            className={btnPrimary}
+            disabled={!canGrade}
+            onClick={() => leave(revealed.grade)}
+            // Holding the Enter that showed the answer must not move on (a repeat clicks a focused button).
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && e.repeat) e.preventDefault()
+            }}
+          >
             {t.next} <span className="ml-2 text-xs font-normal">{t.enter}</span>
           </button>
           {changing ? (

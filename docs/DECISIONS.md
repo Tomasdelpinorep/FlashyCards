@@ -1105,3 +1105,17 @@ An outside UI review of every screen; the owner took all proposals but one (Home
 - **Consistency**: the logo heads Home with or without a deck; empty-state cards are centred; the
   Words highlight in dark mode is a soft amber tint, not a dark brown block.
 
+## Skipping a card (2026-12)
+
+Enter on an empty answer box, or "skip" / "saltar" (typed + Enter, or said), skips the card.
+
+- **Skipping is "Show answer"**: the card flips, graded Again, and Enter moves on. No new grade and
+  no change to the queue or the server.
+- **The answer is checked first** (`isSkipCommand`): on a card whose answer is "to skip", "skip" is
+  the answer. It is the command only when the final check says plain wrong, and only as the whole
+  input ("skip rope" is not). Both words work in every language: the recognizer listens in the
+  answer's language, which is not always the app's.
+- **Speech** skips only on the final result; an interim "skip" may be the start of a longer phrase.
+  Typing it without Enter does nothing (and shows no "Not quite" hint).
+- **A held Enter does nothing**: key repeats are ignored in the box and on Next. Otherwise one long
+  press would skip card after card, as each new card's empty box takes the focus.

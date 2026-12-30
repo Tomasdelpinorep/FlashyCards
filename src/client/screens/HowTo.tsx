@@ -158,6 +158,10 @@ function HowToEn() {
           small typo in a longer word counts as <B>{GRADE_LABELS[2]}</B>.
         </p>
         <p>
+          To skip a card, press Enter with the box empty, or type or say <B>skip</B>. That is the same as <B>Show answer</B>: you
+          see the answer and the card is graded {GRADE_LABELS[1]}. If the answer really is “skip”, it counts as your answer.
+        </p>
+        <p>
           The microphone is a switch: while it's on, every new card listens by itself (it pauses after a few silent tries; tap it
           to resume). Turn on <B>Auto</B> at the top of Train and a right answer moves on to the next card after a second (or half a second after the word has been read aloud), so
           with both on you can train hands-free; tap anything to stay on the card. In Auto mode, a card you don't answer
@@ -422,6 +426,11 @@ function HowToEs() {
           <B>Ver respuesta</B> si no la sabes (en un ordenador, <B>Alt+S</B> hace lo mismo, incluso mientras escribes). Los sustantivos necesitan su artículo (<B>der Hund</B>, no solo Hund). Las mayúsculas
           no importan, y puedes escribir ae, oe, ue y ss en lugar de ä, ö, ü y ß. Una pequeña errata en una palabra larga cuenta como{' '}
           <B>{GRADE_LABELS_ES[2]}</B>.
+        </p>
+        <p>
+          Para saltar una tarjeta, pulsa Intro con la casilla vacía, o escribe o di <B>saltar</B> (también vale <B>skip</B>). Es lo
+          mismo que <B>Ver respuesta</B>: ves la respuesta y la tarjeta recibe la nota {GRADE_LABELS_ES[1]}. Si la respuesta es de
+          verdad «saltar», cuenta como tu respuesta.
         </p>
         <p>
           El micrófono es un interruptor: mientras está encendido, cada tarjeta nueva escucha sola (se pausa después de unos cuantos

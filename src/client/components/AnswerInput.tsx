@@ -4,6 +4,11 @@
  * - Live check on every change: an exact match (src/shared/answerCheck.ts) is reported at once,
  *   no Enter needed.
  * - Enter reports the final check whatever the verdict (the card then flips).
+ * - Skip (onSkip, same as "Show answer"): Enter on an empty box, "skip" / "saltar" + Enter, or
+ *   saying it (final result only, never an interim one). The answer is checked first: on a card
+ *   whose answer is "to skip", "skip" is the answer (isSkipCommand).
+ * - Enter counts only as a fresh press (no key repeat, no IME composition): the next card's empty
+ *   box takes the focus, so a held Enter would otherwise skip card after card.
  * - A 1.5 s pause, leaving the box, or the end of speech only shows an inline hint when the
  *   answer is not right yet: flipping on a wrong answer needs Enter or "Show answer".
  * - Speech: the mic button is a switch (lib/handsFree.ts micSwitch) that stays on from card to
@@ -17,7 +22,7 @@
  *   does not count (lib/answerTiming.ts VisibleClock).
  */
 import { useEffect, useRef, useState } from 'react'
-import { checkAnyAnswer, type CheckResult, type Expected } from '../../shared/answerCheck'
+import { checkAnyAnswer, isSkipCommand, type CheckResult, type Expected } from '../../shared/answerCheck'
 import { capTiming, type Timing } from '../../shared/answerTiming'
 import { isLanguageCode, LANGUAGES } from '../../shared/languages'
 import { browserLacksSpeechService, isSpeechSupported, speechErrorMessage, startListening } from '../lib/speech'
@@ -36,7 +41,7 @@ const M = messages(
     typeMeaning: (lang: string) => `Type the ${lang} meaning`,
     withArticle: 'With the article',
     hearing: 'Hearing you…',
-    listening: 'Listening… speak now',
+    listening: 'Listening… answer, or say “skip”',
     byVoice: 'Answer by voice',
     voiceOn: 'Voice input on',
     voiceOff: 'Voice input off',
@@ -50,7 +55,7 @@ const M = messages(
     typeMeaning: (lang) => `Escribe el significado en ${lang}`,
     withArticle: 'Con el artículo',
     hearing: 'Te escucho…',
-    listening: 'Escuchando… habla ahora',
+    listening: 'Escuchando… responde o di «saltar»',
     byVoice: 'Responder por voz',
     voiceOn: 'Entrada por voz activada',
     voiceOff: 'Entrada por voz desactivada',
@@ -84,6 +89,7 @@ export function AnswerInput({
   lang,
   kind,
   onResult,
+  onSkip,
   onActivity,
 }: {
   /** "word" (the target-language word) or "meaning" (its translation), for the label. */
@@ -93,6 +99,8 @@ export function AnswerInput({
   lang: string
   /** A result that should flip the card: a correct answer, or any answer submitted with Enter. */
   onResult: (r: AnswerResult) => void
+  /** The learner skipped the card (empty Enter, or the word "skip"). */
+  onSkip: () => void
   /** The learner typed or started speaking (Auto mode restarts its show-answer countdown). */
   onActivity?: () => void
 }) {
@@ -136,12 +144,22 @@ export function AnswerInput({
     if (firstInput.current === null) firstInput.current = clock.current?.elapsed() ?? 0
   }
 
-  /** `spoken`: the result came from speech (no typing component). */
-  const report = (r: CheckResult & { input: string }, spoken: boolean) => {
-    if (done.current) return
+  /** The card is answered or skipped: no more checks or listening. False if it already was. */
+  const finish = (): boolean => {
+    if (done.current) return false
     done.current = true
     if (pause.current) clearTimeout(pause.current)
     stopRef.current?.()
+    return true
+  }
+
+  const skip = () => {
+    if (finish()) onSkip()
+  }
+
+  /** `spoken`: the result came from speech (no typing component). */
+  const report = (r: CheckResult & { input: string }, spoken: boolean) => {
+    if (!finish()) return
     const end = clock.current?.elapsed() ?? 0
     const first = firstInput.current ?? end
     onResult({ ...r, timing: capTiming(first, spoken ? null : end - first) })
@@ -150,6 +168,8 @@ export function AnswerInput({
   /** A soft final check (pause, blur, end of speech): flips only when correct, else hints. */
   const soft = (inputs: string[], spoken = false) => {
     if (done.current || inputs.every((s) => !s.trim())) return
+    // "skip" typed but not entered yet: not a wrong answer, so no hint.
+    if (isSkipCommand(inputs, expected, lang)) return
     const r = checkAnyAnswer(inputs, expected, lang, 'final')
     if (r.verdict === 'correct') report(r, spoken)
     else setHint(hintFor(t, r.verdict))
@@ -168,7 +188,7 @@ export function AnswerInput({
   }
 
   const submit = () => {
-    if (!value.trim()) return
+    if (!value.trim() || isSkipCommand([value], expected, lang)) return skip()
     report(checkAnyAnswer([value], expected, lang, 'final'), false)
   }
 
@@ -208,6 +228,7 @@ export function AnswerInput({
         setValue(all[0]!)
         const live = checkAnyAnswer(all, expected, lang, 'live')
         if (live.verdict === 'correct') report(live, true)
+        else if (isSkipCommand(all, expected, lang)) skip()
         else soft(all, true)
       },
       onError: (code) => {
@@ -295,10 +316,9 @@ export function AnswerInput({
             soft([value])
           }}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault()
-              submit()
-            }
+            if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
+            e.preventDefault()
+            if (!e.repeat) submit()
           }}
         />
         {speechOk && (
