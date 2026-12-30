@@ -269,7 +269,7 @@ describe('GET /api/decks/:id/review', () => {
     return (await res.json()) as ReviewQueueResponse
   }
 
-  it('Train shows due cards soonest first, never New-in-Learn, pending, duplicate, suspended, failed or deleted ones, and says when the next is due', async () => {
+  it('Train shows due cards, never New-in-Learn, pending, duplicate, suspended, failed or deleted ones, and says when the next is due', async () => {
     const ctx = setup()
     const { deck, ids } = await readyDeck(ctx, 'Hund\nKatze\nHaus\nWasser\ngehen\nessen\ngroß')
     const now = Date.now()
@@ -299,6 +299,28 @@ describe('GET /api/decks/:id/review', () => {
     makeReviewCard(ctx, bob.ids.Hund!, later)
     expect(await queue(ctx, bob.deck, '', BOB)).toEqual({ cards: [], nextDueAt: later })
     expect((await ctx.as(BOB, `/api/decks/${deck}/review`)).status).toBe(404)
+  })
+
+  it('with more due than fits, words being struggled with come first (else a missed word waits behind the whole backlog)', async () => {
+    const ctx = setup()
+    const { deck, ids } = await readyDeck(ctx, 'Hund\nKatze\nHaus\nWasser\ngehen\nessen\ngroß')
+    const now = Date.now()
+    const set = (w: string, state: number, due: number, stability = 10, lastReview = now - 10 * DAY) =>
+      ctx.sqlite.prepare('UPDATE cards SET state = ?, due = ?, stability = ?, last_review = ? WHERE id = ?').run(state, due, stability, lastReview, ids[w])
+    const unstudied = (w: string, skipLearn: number, createdAt: number) =>
+      ctx.sqlite.prepare('UPDATE cards SET skip_learn = ?, created_at = ?, due = ? WHERE id = ?').run(skipLearn, createdAt, createdAt, ids[w])
+    set('Hund', CardState.Relearning, now + 10 * 60_000) // just missed: due last of all
+    set('Katze', CardState.Learning, now + 60_000)
+    set('Haus', CardState.Review, now - 5 * DAY, 20) // most overdue, but better remembered
+    set('Wasser', CardState.Review, now - DAY, 2)
+    unstudied('gehen', 1, 2000)
+    unstudied('essen', 1, 1000)
+    unstudied('groß', 0, 500)
+
+    const all = await queue(ctx, deck, '?fill=1')
+    expect(all.cards.map((c) => c.id)).toEqual(['Katze', 'Hund', 'Wasser', 'Haus', 'essen', 'gehen', 'groß'].map((w) => ids[w]))
+    // The soonest due of the queue, not the first card's.
+    expect((await queue(ctx, deck, '?limit=4')).nextDueAt).toBe(now - 5 * DAY)
   })
 
   it('a session fills up with new words after the due ones, and "Practice anyway" brings new words, then the most forgotten, not the just-reviewed', async () => {

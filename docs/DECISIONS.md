@@ -931,7 +931,8 @@ through Learn (10 a day + "Learn N more"). After the due words, "Practice anyway
 cards due *soonest*: the ones just graded Easy. Reviewing them days early barely moves them
 (FSRS sees almost no elapsed time), so the same known words kept coming back.
 
-- `GET /decks/:id/review?fill=1` (the app always sends it): after the due cards, any room left
+- `GET /decks/:id/review?fill=1` (the app always sends it): after the due cards (their order: "Train
+  brings back missed words first"), any room left
   under `limit` is filled with never-studied words from Learn (`state = 0 AND skip_learn = 0`),
   oldest import first. They are quizzed straight away, with no intro, and **no daily limit**
   (owner's choice: getting through a big import matters more). They still count in `newToday`.
@@ -964,8 +965,8 @@ What is tested, and why:
   retention, the maximum interval or the steps fails. Wrong scheduling hits every review.
 - **Saving reviews** (`test/worker/reviews.test.ts`): card update + exactly one log row, repeated
   id applied once, concurrent posts (CAS), clamping, reused ids, not-ready cards, ownership.
-  Plus suspend/edit keeping progress and two Train-queue tests (due order and exclusions; fill and
-  "Practice anyway" order).
+  Plus suspend/edit keeping progress and three Train-queue tests (exclusions; missed words first;
+  fill and "Practice anyway" order). The missed-cards round: one test in `test/client/session`.
 - **Offline outbox** (`test/client/outbox.test.ts`): grades survive reloads, are sent in order and
   once, and are only dropped on a permanent rejection.
 - **Auth and isolation** (`test/worker/auth.test.ts`): Access tokens, the allowlist (fails closed),
@@ -1145,3 +1146,19 @@ still be Good. There is no "I'm done" signal while typing, so the existing soft 
   recognizer mishears). A typo at a pause: Hard at best, never towards Again (entered, it is Hard).
 - The grade summary says why ("after 1 miss"). Change, "I was right" and keys 1-4 still override.
 - An answer with any miss does not update the speed calibration.
+
+## Train brings back missed words first (2026-12)
+
+Problem: with a large backlog, a session of 50 with half of them wrong was followed by 50 different
+cards. The queue was in due order, so a word just missed (due in 1-10 min) waited behind everything
+overdue, and imported words never studied (due since the import) came before nearly all of it.
+
+- **Queue order** (`reviewQueue`): 1. cards in a learning or relearning step, soonest first; 2. due
+  reviews, weakest memory first; 3. imported words never studied, oldest first; 4. `fill` words from
+  Learn. What is due is unchanged, so an `ahead` session and the statement budget are too.
+- `nextDueAt` is the soonest due of the queue (the first card no longer is).
+- Train waits for the outbox to drain before fetching the queue (as Learn does): the last grade
+  would otherwise not count yet.
+- **"Practice the N you missed"** on the end screen: the cards graded Again at least once in the
+  session, even if right later, as a new session from memory (`practiceMissed`), so it works
+  offline. Each has its latest schedule; reviews are saved as usual. The round has its own misses.

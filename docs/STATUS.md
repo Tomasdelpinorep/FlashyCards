@@ -16,6 +16,8 @@ Last updated: 2026-11-27
   - Train and the Learn quick check use typed or spoken answers, auto-graded with an override.
     An empty Enter, or typing / saying "skip", shows the answer (Again).
     Misses before the right answer lower the grade (one Hard, two typed Again).
+  - Train starts with the words just missed, then the weakest; its end screen can repeat only the
+    missed ones.
   - Learn has a two-step intro with verb tables (prompt v3).
   - Details are in `DECISIONS.md` under "Learn/Train redesign".
 - **QA pass:** commit `5b0a07e`.
@@ -51,7 +53,7 @@ Last updated: 2026-11-27
    run `npm run seed:sql`, commit, migrate. Applied seed migrations are never rewritten.
 
 ## Testing (`DECISIONS.md` "Testing policy")
-- **Vitest: 50 tests in 9 files, ~2 s.** FSRS scheduling (`test/shared/srs`), answer checking
+- **Vitest: 52 tests in 10 files, ~2 s.** FSRS scheduling (`test/shared/srs`), answer checking
   (`test/shared/answers`), the offline outbox (`test/client/outbox`), saving reviews and the Train
   queue (`test/worker/reviews`), auth and user isolation (`auth`), migrations (`migrations`), one
   import happy path (`import`), the language switch (`language`), dictionary integrity (`dictionary`).

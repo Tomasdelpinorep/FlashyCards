@@ -197,7 +197,8 @@ export function useUpdateMe() {
 
 /**
  * The cards to review (GET /decks/:id/review). Fetched once per session: no refetch on focus,
- * since the Train screen keeps its own in-memory queue.
+ * since the Train screen keeps its own in-memory queue. Waits for the outbox to drain first, so a
+ * card missed a moment ago is already in its learning step on the server and comes back first.
  */
 export function useReviewQueue(deckId: string | undefined, ahead: boolean, size: number) {
   return useQuery({
@@ -206,10 +207,12 @@ export function useReviewQueue(deckId: string | undefined, ahead: boolean, size:
     staleTime: Infinity,
     gcTime: 0,
     refetchOnWindowFocus: false,
-    queryFn: () =>
-      unwrap<ReviewQueueResponse>(
+    queryFn: async () => {
+      await getOutbox().flush().catch(() => undefined)
+      return unwrap<ReviewQueueResponse>(
         api.decks[':id'].review.$get({ param: { id: deckId! }, query: { limit: String(size), fill: '1', ...(ahead ? { ahead: '1' as const } : {}) } }),
-      ),
+      )
+    },
   })
 }
 

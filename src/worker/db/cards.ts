@@ -275,8 +275,11 @@ const WEAKNESS = `CASE WHEN c.stability > 0 AND c.last_review IS NOT NULL
 /**
  * GET /decks/:id/review (docs/DECISIONS.md "Train fills up with new words"): one Train session.
  * - Ready cards in Train (IN_TRAIN: studied, or imported to skip Learn) due within the learn-ahead
- *   window, soonest first; then, with `fill` and room left under `limit`, never-studied words
- *   from Learn, oldest first (quizzed straight away; no daily limit).
+ *   window. With a backlog over `limit` the order decides what is studied at all, so struggling
+ *   words lead ("Train brings back missed words first"): cards in a learning step (just missed or
+ *   just learnt), soonest first; due reviews, weakest memory first; words never studied, oldest
+ *   first. Then, with `fill` and room left, never-studied words from Learn, oldest first (quizzed
+ *   straight away; no daily limit).
  * - `ahead` ("Practice anyway", nothing is due): the `fill` words first, then the studied cards
  *   whose memory is weakest (WEAKNESS), not the ones due soonest, which would keep bringing back
  *   the same just-reviewed (Easy) words.
@@ -296,13 +299,15 @@ export async function reviewQueue(
        ORDER BY CASE WHEN ${IN_LEARN} THEN 0 ELSE 1 END, ${WEAKNESS} DESC, c.created_at, c.rowid LIMIT ?2`
     : `${LIST_SELECT} WHERE c.deck_id = ?1 AND c.status = 'ready'
          AND ((${IN_TRAIN} AND c.due <= ?3 + ${LEARN_AHEAD_MS}) OR (?4 = 1 AND ${IN_LEARN}))
-       ORDER BY CASE WHEN ${IN_LEARN} THEN 1 ELSE 0 END, CASE WHEN ${IN_LEARN} THEN c.created_at ELSE c.due END, c.rowid
+       ORDER BY CASE WHEN c.state IN (1, 3) THEN 0 WHEN c.state = 2 THEN 1 WHEN c.skip_learn = 1 THEN 2 ELSE 3 END,
+         CASE WHEN c.state IN (1, 3) THEN c.due END, CASE WHEN c.state = 2 THEN ${WEAKNESS} END DESC, c.created_at, c.rowid
        LIMIT ?2`
   const { results } = await db.prepare(sql).bind(deckId, limit, now, fill).all<CardListRow>()
   const cards = results.map(toCardDTO)
   const also = await alsoInDeck(db, cards.map((c) => c.id))
   for (const c of cards) c.alsoInDeck = also.get(c.id) ?? []
-  let nextDueAt: number | null = cards[0]?.due ?? null
+  // The soonest of the whole queue: its first card is not necessarily the one due first.
+  let nextDueAt: number | null = cards.length > 0 ? Math.min(...cards.map((c) => c.due)) : null
   if (cards.length === 0) {
     const row = await db
       .prepare(`SELECT MIN(due) AS next FROM cards c WHERE deck_id = ? AND status = 'ready' AND ${IN_TRAIN}`)

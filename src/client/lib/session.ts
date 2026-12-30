@@ -3,7 +3,7 @@
  * browser. Cards come from GET /review in due order. A graded card whose new due time falls
  * within the learn-ahead window (a learning or relearning step: 1m, 10m) goes back into the
  * in-memory queue with its updated schedule and is shown again once it is due, or earlier when
- * nothing else is left.
+ * nothing else is left. Cards graded Again are remembered, for a round with just those at the end.
  */
 import type { CardDTO } from '../../shared/schemas'
 import { dueWithinSession, LEARN_AHEAD_MS, type Grade, type SrsFields } from '../../shared/srs'
@@ -17,10 +17,17 @@ export type Session = {
   reviewed: number
   /** Reviews rated Hard, Good or Easy. */
   correct: number
+  /** Cards graded Again at least once (even if right later), in that order, with their latest schedule. */
+  missed: CardDTO[]
 }
 
 export function startSession(cards: readonly CardDTO[]): Session {
-  return { queue: [...cards], again: [], reviewed: 0, correct: 0 }
+  return { queue: [...cards], again: [], reviewed: 0, correct: 0, missed: [] }
+}
+
+/** "Practice the N you missed": a new session with just those cards, from their latest schedule. */
+export function practiceMissed(s: Session): Session {
+  return startSession(s.missed)
 }
 
 /**
@@ -39,8 +46,14 @@ export function currentCard(s: Session, now: number): CardDTO | null {
 export function gradeCard(s: Session, card: CardDTO, grade: Grade, after: SrsFields, now: number): Session {
   const queue = s.queue.filter((c) => c.id !== card.id)
   const again = s.again.filter((c) => c.id !== card.id)
-  if (dueWithinSession(after, now)) again.push({ ...card, srs: after, state: after.state, due: after.due })
-  return { queue, again, reviewed: s.reviewed + 1, correct: s.correct + (grade > 1 ? 1 : 0) }
+  const updated = { ...card, srs: after, state: after.state, due: after.due }
+  if (dueWithinSession(after, now)) again.push(updated)
+  const missed = s.missed.some((c) => c.id === card.id)
+    ? s.missed.map((c) => (c.id === card.id ? updated : c))
+    : grade === 1
+      ? [...s.missed, updated]
+      : s.missed
+  return { queue, again, reviewed: s.reviewed + 1, correct: s.correct + (grade > 1 ? 1 : 0), missed }
 }
 
 /** The soonest time a requeued card comes back (for "next card in ..."), or null. */

@@ -4,7 +4,8 @@
  * the grade (overridable, keys 1-4). Grading is optimistic: the next card shows at once, the review
  * goes to the outbox (lib/outbox.ts), and learning steps due again soon return to the session
  * queue (lib/session.ts). The "Auto" switch in the header (lib/handsFree.ts) moves on by itself
- * after a correct answer; with the mic switch on, Train runs hands-free.
+ * after a correct answer; with the mic switch on, Train runs hands-free. The end screen offers a
+ * round with just the cards graded Again (from memory, no refetch: works offline).
  */
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -18,7 +19,7 @@ import { btnPrimary, btnSecondary, card as cardClass, ErrorText, hideWhileTyping
 import { useCurrentDeck } from '../lib/deck'
 import { autoSwitch, autoTimes, useSwitch } from '../lib/handsFree'
 import { enqueueReview, useMe, useReviewQueue, useUpdateMe } from '../lib/queries'
-import { currentCard, gradeCard, startSession, type Session } from '../lib/session'
+import { currentCard, gradeCard, practiceMissed, startSession, type Session } from '../lib/session'
 import { stopSpeaking } from '../lib/tts'
 import { messages, useT, useUiLang } from '../lib/i18n'
 
@@ -43,6 +44,7 @@ const M = messages(
     nothing: 'Add some words; they show up here to practise straight away.',
     addWords: 'Add words',
     practice: 'Practice anyway',
+    practiceMissed: (n: number) => (n === 1 ? 'Practice the one you missed' : `Practice the ${n} you missed`),
   },
   {
     title: 'Repasar',
@@ -64,6 +66,7 @@ const M = messages(
     nothing: 'Añade algunas palabras; aparecen aquí para practicarlas enseguida.',
     addWords: 'Añadir palabras',
     practice: 'Practicar de todos modos',
+    practiceMissed: (n) => (n === 1 ? 'Practicar la que fallaste' : `Practicar las ${n} que fallaste`),
   },
 )
 
@@ -126,6 +129,8 @@ export function Train() {
 
   const current = session ? currentCard(session, now) : null
   const cardKey = current && session ? `${current.id}:${session.reviewed}` : null
+  // Between sessions: a new one starts with a fresh direction and start time, even on the same card.
+  if (!current) shown.current = null
   if (current && cardKey && shown.current?.key !== cardKey) {
     shown.current = { key: cardKey, direction: pickDirection(mode), at: Date.now() }
   }
@@ -253,6 +258,10 @@ export function Train() {
             if (ahead) void query.refetch()
             else setAhead(true)
           }}
+          onPracticeMissed={() => {
+            setSession(practiceMissed(session))
+            setNow(Date.now())
+          }}
         />
       )}
     </Screen>
@@ -290,12 +299,14 @@ function AllDone({
   now,
   canPracticeAhead,
   onPractice,
+  onPracticeMissed,
 }: {
   session: Session
   nextDue: number | null
   now: number
   canPracticeAhead: boolean
   onPractice: () => void
+  onPracticeMissed: () => void
 }) {
   const t = useT(M)
   const ui = useUiLang()
@@ -321,6 +332,11 @@ function AllDone({
             {t.addWords}
           </Link>
         </>
+      )}
+      {session.missed.length > 0 && (
+        <button type="button" className={btnPrimary} onClick={onPracticeMissed}>
+          {t.practiceMissed(session.missed.length)}
+        </button>
       )}
       {canPracticeAhead && (
         <button type="button" className={btnSecondary} onClick={onPractice}>
