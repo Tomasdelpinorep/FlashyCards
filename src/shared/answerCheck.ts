@@ -112,6 +112,32 @@ function candidateTexts(expected: Expected): string[] {
   return out
 }
 
+/**
+ * Whether `input` can still grow into an accepted answer ("der Hu" for "der Hund", "to g" for
+ * "to go", "mue" for "müde"): the learner may just be slow, so it is not a miss. "Hund" without its
+ * article is one. An empty input can become anything.
+ */
+export function couldBecomeCorrect(input: string, expected: Expected, lang: string): boolean {
+  const useArticles = !!(expected.isNoun && expected.article && langOf(lang)?.requireArticleForNouns)
+  const phrase = !!expected.isPhrase
+  const typed = phrase ? phraseText(basic(input)) : basic(input)
+  if (!typed) return true
+  // Still typing an ignored prefix: "t", "to" (not before a noun that needs its article).
+  if (!useArticles && (langOf(lang)?.answerStripPrefixes ?? []).some((p) => p.startsWith(typed))) return true
+  const start = fold(lang, stripPrefix(lang, typed))
+  return candidateTexts(expected).some((t) => {
+    const c = toForm(lang, t, useArticles, phrase)
+    return (c.article === null ? c.rest : `${c.article} ${c.rest}`).startsWith(start)
+  })
+}
+
+/** Whether a wrong text is the last wrong one again, longer or shorter ("der Han", "der Hand"): one attempt. */
+export function sameAttempt(text: string, last: string, lang: string): boolean {
+  const a = normalizeAnswer(lang, text)
+  const b = normalizeAnswer(lang, last)
+  return a.startsWith(b) || b.startsWith(a)
+}
+
 /** Optimal string alignment (Damerau) distance, capped: returns max+1 once it is exceeded. */
 export function damerau(a: string, b: string, max = 2): number {
   const x = [...a]

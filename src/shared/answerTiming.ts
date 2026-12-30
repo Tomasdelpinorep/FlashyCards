@@ -7,7 +7,8 @@
  *   Spoken: thinkMs runs to the start of the utterance that was right (utteranceStart), so failed
  *   attempts before it count; typeMs is null.
  * - par: difficulty points of the expected answer * the learner's seconds per point.
- * - grade: wrong Again, typo Hard, slow Hard, fast Easy (strict), else Good.
+ * - grade: wrong Again, typo Hard, slow Hard, fast Easy (strict), else Good; then no better than
+ *   the misses on the way allow (missCap).
  */
 import { isLanguageCode, LANGUAGES } from './languages'
 import type { Verdict } from './answerCheck'
@@ -90,16 +91,46 @@ export function utteranceStart(sounds: readonly number[], texts: readonly number
   return near.length > 0 ? Math.min(...near) : words
 }
 
+/** Wrong attempts before the reported answer (AnswerInput's checks at a pause, blur or end of speech). */
+export type Misses = {
+  typed: number
+  spoken: number
+  /** An attempt was one letter off. */
+  typo: boolean
+}
+
+export const NO_MISSES: Misses = { typed: 0, spoken: 0, typo: false }
+
+export function anyMiss(m: Misses): boolean {
+  return m.typed > 0 || m.spoken > 0 || m.typo
+}
+
 /**
- * The automatic grade. `verdict` null means "Show answer" without a right answer.
- * typicalThinkMs and typeParMs come from the learner's calibration.
+ * The best grade left after misses: two typed ones Again, anything less Hard. Spoken misses and
+ * typos never reach Again: the recognizer mishears, and a typo entered as the answer is Hard too.
  */
-export function gradeFromTiming(a: {
+export function missCap(m: Misses): Grade {
+  if (m.typed >= 2) return 1
+  return anyMiss(m) ? 2 : 4
+}
+
+type GradeInput = {
   verdict: Verdict | null
   timing: Timing | null
   typicalThinkMs: number
   typeParMs: number
-}): Grade {
+}
+
+/**
+ * The automatic grade: the worse of the verdict and time, and the misses. `verdict` null means
+ * "Show answer" without a right answer. typicalThinkMs and typeParMs come from the learner's
+ * calibration.
+ */
+export function gradeFromTiming(a: GradeInput & { misses?: Misses }): Grade {
+  return Math.min(gradeWithoutMisses(a), missCap(a.misses ?? NO_MISSES)) as Grade
+}
+
+function gradeWithoutMisses(a: GradeInput): Grade {
   if (a.verdict === 'typo') return 2
   if (a.verdict !== 'correct') return 1
   if (!a.timing) return 3
@@ -144,9 +175,13 @@ function outlier(sample: number, estimate: number): boolean {
   return sample > estimate * OUTLIER_FACTOR || sample < estimate / OUTLIER_FACTOR
 }
 
-/** Learn from one answer: only correct, uncapped, non-outlier answers count; typing only when typed. */
-export function updateCalibration(c: Calibration, kind: InputKind, a: { verdict: Verdict | null; timing: Timing | null; points: number }): Calibration {
-  if (a.verdict !== 'correct' || !a.timing || a.timing.capped) return c
+/** Learn from one answer: only correct at the first try, uncapped, non-outlier answers count; typing only when typed. */
+export function updateCalibration(
+  c: Calibration,
+  kind: InputKind,
+  a: { verdict: Verdict | null; timing: Timing | null; points: number; misses?: Misses },
+): Calibration {
+  if (a.verdict !== 'correct' || !a.timing || a.timing.capped || anyMiss(a.misses ?? NO_MISSES)) return c
   const eff = effectiveCalibration(c, kind)
   const next = { ...c }
   const think = a.timing.thinkMs

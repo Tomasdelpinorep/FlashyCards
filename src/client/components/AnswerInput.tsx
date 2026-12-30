@@ -7,10 +7,13 @@
  * - Skip (onSkip, same as "Show answer"): Enter on an empty box, "skip" / "saltar" + Enter, or
  *   saying it (final result only, never an interim one). The answer is checked first: on a card
  *   whose answer is "to skip", "skip" is the answer (isSkipCommand).
- * - Enter counts only as a fresh press (no key repeat, no IME composition): the next card's empty
- *   box takes the focus, so a held Enter would otherwise skip card after card.
- * - A 1.5 s pause, leaving the box, or the end of speech only shows an inline hint when the
- *   answer is not right yet: flipping on a wrong answer needs Enter or "Show answer".
+ * - Enter counts only as a fresh press (no key repeat): the next card's empty box takes the
+ *   focus, so a held Enter would otherwise skip card after card. isComposing is not checked: phone
+ *   keyboards may compose every word, and their Done key must work.
+ * - A 1.5 s pause, leaving the box, or the end of speech never flips a wrong answer (that needs
+ *   Enter or "Show answer"). It shows an inline hint and counts a miss, which lowers the grade
+ *   (answerTiming.ts missCap), unless the text can still become the answer ("der Hu",
+ *   couldBecomeCorrect). The same attempt, longer or shorter, counts once (sameAttempt).
  * - Speech: the mic button is a switch (lib/handsFree.ts micSwitch) that stays on from card to
  *   card and across reloads. While on, an unanswered card listens by itself, again after an
  *   empty result (MIC_MAX_EMPTY in a row pause it: "Mic paused"), not while the tab is hidden;
@@ -23,8 +26,8 @@
  *   count as time gone by. Time on a hidden page does not count (lib/answerTiming.ts VisibleClock).
  */
 import { useEffect, useRef, useState } from 'react'
-import { checkAnyAnswer, isSkipCommand, type CheckResult, type Expected } from '../../shared/answerCheck'
-import { capTiming, utteranceStart, type Timing } from '../../shared/answerTiming'
+import { checkAnyAnswer, couldBecomeCorrect, isSkipCommand, sameAttempt, type CheckResult, type Expected } from '../../shared/answerCheck'
+import { capTiming, NO_MISSES, utteranceStart, type Misses, type Timing } from '../../shared/answerTiming'
 import { isLanguageCode, LANGUAGES } from '../../shared/languages'
 import { browserLacksSpeechService, isSpeechSupported, speechErrorMessage, startListening } from '../lib/speech'
 import { VisibleClock } from '../lib/answerTiming'
@@ -65,7 +68,7 @@ const M = messages(
 
 export const PAUSE_MS = 1500
 
-export type AnswerResult = CheckResult & { input: string; timing: Timing }
+export type AnswerResult = CheckResult & { input: string; timing: Timing; misses: Misses }
 
 /** Once the browser refuses the microphone (or has no speech service), the mic stays off for this page session. */
 let micBlocked: string | null = null
@@ -143,6 +146,12 @@ export function AnswerInput({
     }
   }, [])
 
+  const misses = useRef<Misses>(NO_MISSES)
+  /** The last text that counted as a miss. */
+  const lastMiss = useRef<string | null>(null)
+  /** The text in the box was typed (not a transcript, which had its check when speech ended). */
+  const typed = useRef(false)
+
   const elapsed = () => clock.current?.elapsed() ?? 0
 
   /** The card is answered or skipped: no more checks or listening. False if it already was. */
@@ -163,21 +172,37 @@ export function AnswerInput({
     if (!finish()) return
     const end = elapsed()
     const first = (spoken ? utteranceStart(heardAt.current.sounds, heardAt.current.texts) : firstInput.current) ?? end
-    onResult({ ...r, timing: capTiming(first, spoken ? null : end - first) })
+    onResult({ ...r, timing: capTiming(first, spoken ? null : end - first), misses: misses.current })
   }
 
-  /** A soft final check (pause, blur, end of speech): flips only when correct, else hints. */
+  const countMiss = (text: string, verdict: CheckResult['verdict'], spoken: boolean) => {
+    const m = misses.current
+    if (verdict === 'typo') {
+      misses.current = { ...m, typo: true }
+      return
+    }
+    const last = lastMiss.current
+    const same = last !== null && sameAttempt(text, last, lang)
+    // Of one attempt keep the longest text, so "der Han" then "der Hant" is not "der Hand" again.
+    if (!same || text.length > last.length) lastMiss.current = text
+    if (!same) misses.current = spoken ? { ...m, spoken: m.spoken + 1 } : { ...m, typed: m.typed + 1 }
+  }
+
+  /** A soft final check (pause, blur, end of speech): flips only when correct, else hints and counts a miss. */
   const soft = (inputs: string[], spoken = false) => {
     if (done.current || inputs.every((s) => !s.trim())) return
     // "skip" typed but not entered yet: not a wrong answer, so no hint.
     if (isSkipCommand(inputs, expected, lang)) return
     const r = checkAnyAnswer(inputs, expected, lang, 'final')
-    if (r.verdict === 'correct') report(r, spoken)
-    else setHint(hintFor(t, r.verdict))
+    if (r.verdict === 'correct') return report(r, spoken)
+    if (inputs.some((s) => couldBecomeCorrect(s, expected, lang))) return
+    countMiss(inputs[0]!, r.verdict, spoken)
+    setHint(hintFor(t, r.verdict))
   }
 
   /** `timer`: start the pause check (typing only; speech gets its check on the final result). */
   const change = (v: string, timer = true) => {
+    typed.current = timer
     if (v && timer) firstInput.current ??= elapsed()
     onActivity?.()
     setValue(v)
@@ -229,6 +254,7 @@ export function AnswerInput({
         if (all.length === 0 || cancelled) return
         heard = true
         heardAt.current.texts.push(elapsed())
+        typed.current = false
         setValue(all[0]!)
         const live = checkAnyAnswer(all, expected, lang, 'live')
         if (live.verdict === 'correct') report(live, true)
@@ -316,11 +342,11 @@ export function AnswerInput({
           onChange={(e) => change(e.target.value)}
           onBlur={(e) => {
             // Tapping the mic (or listening) is not leaving the box.
-            if (listening || e.relatedTarget === micRef.current) return
+            if (listening || e.relatedTarget === micRef.current || !typed.current) return
             soft([value])
           }}
           onKeyDown={(e) => {
-            if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
+            if (e.key !== 'Enter') return
             e.preventDefault()
             if (!e.repeat) submit()
           }}

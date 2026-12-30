@@ -173,7 +173,13 @@ function HowToEn() {
           The app grades a right answer by how long it took: the time before your first key (or before you start speaking), and
           the time to type it compared with how long that word should take (longer words, umlauts and articles get more time).
           It learns your usual speed on each device, separately for phone and keyboard. The card shows the grade, for example{' '}
-          <B>{GRADE_LABELS[3]} · 2.1 s</B>; tap <B>Next</B> (or press Enter) to accept it, or <B>Change</B> to pick another:
+          <B>{GRADE_LABELS[3]} · 2.1 s</B>; tap <B>Next</B> (or press Enter) to accept it, or <B>Change</B> to pick another.
+        </p>
+        <p>
+          Wrong tries count too, even if you then fix them. If you stop on a wrong answer for a second and a half, that is a miss:
+          after one, a right answer is <B>{GRADE_LABELS[2]}</B> at best; after two, it is <B>{GRADE_LABELS[1]}</B>. Said out loud, misses
+          never go below {GRADE_LABELS[2]}, because the microphone can mishear you. Stopping halfway through the right answer is fine,
+          and so is a slip you fix straight away. The card says why, for example “after 1 miss”. The grades mean:
         </p>
         <ul className="list-disc space-y-1 pl-5">
           <li>
@@ -446,7 +452,14 @@ function HowToEs() {
           hablar), y el tiempo que tardas en escribirla comparado con lo que debería llevar esa palabra (las palabras largas, las
           diéresis y los artículos tienen más tiempo). Aprende tu velocidad habitual en cada dispositivo, por separado para el móvil y
           el teclado. La tarjeta muestra la nota, por ejemplo <B>{GRADE_LABELS_ES[3]} · 2,1 s</B>; toca <B>Siguiente</B> (o pulsa
-          Intro) para aceptarla, o <B>Cambiar</B> para elegir otra:
+          Intro) para aceptarla, o <B>Cambiar</B> para elegir otra.
+        </p>
+        <p>
+          Los intentos fallidos también cuentan, aunque luego los corrijas. Si te detienes un segundo y medio en una respuesta
+          incorrecta, es un fallo: tras uno, una respuesta correcta es <B>{GRADE_LABELS_ES[2]}</B> como mucho; tras dos, es{' '}
+          <B>{GRADE_LABELS_ES[1]}</B>. Los fallos al hablar nunca bajan de {GRADE_LABELS_ES[2]}, porque el micrófono puede entenderte mal.
+          Pararte a mitad de la respuesta correcta no cuenta, ni tampoco un desliz que corriges enseguida. La tarjeta dice el motivo,
+          por ejemplo «tras 1 fallo». Las notas significan:
         </p>
         <ul className="list-disc space-y-1 pl-5">
           <li>

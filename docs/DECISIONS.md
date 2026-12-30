@@ -1127,3 +1127,21 @@ Enter on an empty answer box, or "skip" / "saltar" (typed + Enter, or said), ski
   Typing it without Enter does nothing (and shows no "Not quite" hint).
 - **A held Enter does nothing**: key repeats are ignored in the box and on Next. Otherwise one long
   press would skip card after card, as each new card's empty box takes the focus.
+- **Enter during IME composition counts.** Phone keyboards may treat every word as a composition, so
+  ignoring it could swallow the Done key; en, es and de need no IME that confirms with Enter.
+
+## Misses lower the grade (2026-12)
+
+A wrong answer used to cost something only when entered; pausing on one and then fixing it could
+still be Good. There is no "I'm done" signal while typing, so the existing soft check decides: a
+1.5 s pause, leaving the box, or the final speech result (never an interim one).
+
+- **A miss** is a text that is not right and cannot become right (`couldBecomeCorrect`): "der Hu" is
+  fine for "der Hund" (and no longer gets a hint), "Hund" and "der Hand" are misses. A slip fixed
+  before the pause, and the typed "skip" command, are not.
+- **One attempt counts once** (`sameAttempt`): "der Han", then "der Hand", is one miss.
+- **Effect** (`missCap`; the worse of this and the verdict/time grade): 1 typed miss Hard at best,
+  2 or more Again. Spoken misses: Hard at best, however many, and not added to the typed ones (the
+  recognizer mishears). A typo at a pause: Hard at best, never towards Again (entered, it is Hard).
+- The grade summary says why ("after 1 miss"). Change, "I was right" and keys 1-4 still override.
+- An answer with any miss does not update the speed calibration.

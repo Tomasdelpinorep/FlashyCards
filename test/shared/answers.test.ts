@@ -4,8 +4,8 @@
  * that decide right / wrong are here; wording, diffs and speech variants are not tested.
  */
 import { describe, expect, it } from 'vitest'
-import { checkAnswer, isSkipCommand, type Expected } from '../../src/shared/answerCheck'
-import { capTiming, gradeFromTiming, utteranceStart } from '../../src/shared/answerTiming'
+import { checkAnswer, couldBecomeCorrect, isSkipCommand, sameAttempt, type Expected } from '../../src/shared/answerCheck'
+import { capTiming, EMPTY_CALIBRATION, gradeFromTiming, updateCalibration, utteranceStart, type Misses } from '../../src/shared/answerTiming'
 import { termKey } from '../../src/shared/normalize'
 
 const hund: Expected = { primary: 'der Hund', alternatives: [], isNoun: true, article: 'der' }
@@ -65,6 +65,43 @@ describe('answer checking', () => {
     expect(termKey('de', decomposed)).toBe(termKey('de', 'Mädchen'))
     expect(termKey('de', `das ${decomposed}`)).toBe('mädchen')
     expect(termKey('de', 'der Hund')).toBe('hund')
+  })
+
+  it('half of the right answer is not a miss, anything else is (else slow typists are graded Again)', () => {
+    const plain = (primary: string, ...alternatives: string[]): Expected => ({ primary, alternatives, isNoun: false, article: null })
+    const phrase: Expected = { ...plain('Es tut mir leid.'), isPhrase: true }
+    const can: [string, Expected, string][] = [
+      ['d', hund, 'de'], ['der ', hund, 'de'], ['DER Hu', hund, 'de'],
+      ['mu', plain('müde'), 'de'], ['mue', plain('müde'), 'de'], ['mü', plain('müde'), 'de'], ['gros', plain('groß'), 'de'],
+      ['t', plain('to go'), 'en'], ['to', plain('to go'), 'en'], ['to g', plain('to go'), 'en'], ['g', plain('to go'), 'en'],
+      ['ta', plain('big', 'large; tall'), 'en'], ['es tut mir', phrase, 'de'],
+    ]
+    for (const [s, e, lang] of can) expect([s, couldBecomeCorrect(s, e, lang)]).toEqual([s, true])
+    const cannot: [string, Expected, string][] = [
+      ['Hund', hund, 'de'], ['Hu', hund, 'de'], ['das', hund, 'de'], ['der Hand', hund, 'de'], ['der Hunde', hund, 'de'],
+      ['to x', plain('to go'), 'en'], ['small', plain('big', 'large; tall'), 'en'], ['es tut dir', phrase, 'de'],
+    ]
+    for (const [s, e, lang] of cannot) expect([s, couldBecomeCorrect(s, e, lang)]).toEqual([s, false])
+    expect(sameAttempt('der Hand', 'der Han', 'de')).toBe(true)
+    expect(sameAttempt('der Han', 'der Hand', 'de')).toBe(true)
+    expect(sameAttempt('der Hase', 'der Hand', 'de')).toBe(false)
+  })
+
+  it('misses lower the grade: one Hard, two typed Again, spoken ones and typos never Again', () => {
+    const g = (m: Partial<Misses>, verdict: 'correct' | 'typo' | 'wrong' = 'correct') =>
+      gradeFromTiming({ verdict, timing: capTiming(500, 500), typicalThinkMs: 2500, typeParMs: 3000, misses: { typed: 0, spoken: 0, typo: false, ...m } })
+    expect(g({})).toBe(4)
+    expect(g({ typed: 1 })).toBe(2)
+    expect(g({ typed: 2 })).toBe(1)
+    expect(g({ spoken: 5 })).toBe(2)
+    expect(g({ typed: 1, spoken: 5, typo: true })).toBe(2)
+    expect(g({ typo: true })).toBe(2)
+    expect(g({ typed: 2 }, 'typo')).toBe(1)
+    expect(g({ typed: 1 }, 'wrong')).toBe(1)
+    // The time of a second try says nothing about the learner's speed.
+    const sample = { verdict: 'correct', timing: capTiming(2000, 2000), points: 6 } as const
+    expect(updateCalibration(EMPTY_CALIBRATION, 'keyboard', { ...sample, misses: { typed: 1, spoken: 0, typo: false } })).toBe(EMPTY_CALIBRATION)
+    expect(updateCalibration(EMPTY_CALIBRATION, 'keyboard', sample)).not.toBe(EMPTY_CALIBRATION)
   })
 
   it('a spoken answer is timed to its own start, not to an earlier noise (else a slow answer is graded Good)', () => {

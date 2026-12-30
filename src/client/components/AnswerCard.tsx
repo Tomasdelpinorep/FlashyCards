@@ -8,7 +8,8 @@
  * - Skipping (AnswerInput: Enter on an empty box, or typing / saying "skip") is "Show answer".
  * - The grade is automatic (src/shared/answerTiming.ts): wrong Again, typo Hard, a right answer
  *   Hard / Good / Easy from the think and typing time against the per-device calibration
- *   (lib/answerTiming.ts), which the answer then updates. The card shows it ("Good · 2.1 s");
+ *   (lib/answerTiming.ts), which the answer then updates. Misses before the right answer lower it
+ *   (one Hard, two typed Again) and the summary says so ("after 1 miss"). The card shows it ("Good · 2.1 s");
  *   "Change" opens the grade buttons, keys 1-4 override at any time, "I was right" means Good.
  * - Auto mode (Train only, `autoAdvance`; timings `times`, user settings): a correct card shows
  *   its grade for autoAdvanceMs, then moves on with it by itself (if the word is being read
@@ -29,7 +30,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { diffChars, expectedFor, verdictText } from '../../shared/answerCheck'
-import { answerPoints, effectiveCalibration, gradeFromTiming, typeParMs, updateCalibration } from '../../shared/answerTiming'
+import { answerPoints, effectiveCalibration, gradeFromTiming, NO_MISSES, typeParMs, updateCalibration } from '../../shared/answerTiming'
 import type { CardFaces, FaceDirection } from '../../shared/display'
 import { isLanguageCode, LANGUAGES } from '../../shared/languages'
 import type { CardDTO } from '../../shared/schemas'
@@ -60,6 +61,8 @@ const M = messages(
     wasRight: 'I was right',
     yourAnswer: 'Your answer',
     correctLabel: 'Correct',
+    afterMisses: (n: number) => `after ${n} ${n === 1 ? 'miss' : 'misses'}`,
+    afterTypo: 'after a typo',
   },
   {
     theAnswerIs: (a) => `La respuesta es ${a}`,
@@ -76,6 +79,8 @@ const M = messages(
     wasRight: 'Tenía razón',
     yourAnswer: 'Tu respuesta',
     correctLabel: 'Correcta',
+    afterMisses: (n) => `tras ${n} ${n === 1 ? 'fallo' : 'fallos'}`,
+    afterTypo: 'tras una errata',
   },
 )
 
@@ -98,8 +103,9 @@ function autoGrade(result: AnswerResult | null, answerText: string, lang: string
   const points = answerPoints(answerText, lang, articleRequired)
   const verdict = result?.verdict ?? null
   const timing = result?.timing ?? null
-  const grade = gradeFromTiming({ verdict, timing, typicalThinkMs: eff.thinkMs, typeParMs: typeParMs(points, eff.secPerPoint) })
-  const next = updateCalibration(cal, kind, { verdict, timing, points })
+  const misses = result?.misses ?? NO_MISSES
+  const grade = gradeFromTiming({ verdict, timing, misses, typicalThinkMs: eff.thinkMs, typeParMs: typeParMs(points, eff.secPerPoint) })
+  const next = updateCalibration(cal, kind, { verdict, timing, points, misses })
   if (next !== cal) saveCalibration(kind, next)
   return grade
 }
@@ -356,6 +362,16 @@ export function AnswerCard({
               ? t.wrongArticle
               : t.notQuite
   const timeMs = result ? result.timing.thinkMs + (result.timing.typeMs ?? 0) : null
+  // Why a right (or nearly right) answer still got Hard or Again.
+  const missCount = result ? result.misses.typed + result.misses.spoken : 0
+  const reason =
+    result?.verdict !== 'correct' && result?.verdict !== 'typo'
+      ? null
+      : missCount > 0
+        ? t.afterMisses(missCount)
+        : result.verdict === 'correct' && result.misses.typo // a typo verdict already says so
+          ? t.afterTypo
+          : null
   const canClaimRight = !!result && result.verdict !== 'correct'
   const tone =
     result?.verdict === 'correct'
@@ -388,7 +404,7 @@ export function AnswerCard({
         </div>
       </section>
       <p className="sr-only" aria-live="polite">
-        {revealed ? t.announce(status, gradeNames[revealed.grade]) : ''}
+        {revealed ? t.announce(status, gradeNames[revealed.grade] + (reason ? `, ${reason}` : '')) : ''}
       </p>
 
       {/* Tall enough for either state, so the card keeps its size when it flips. */}
@@ -443,6 +459,7 @@ export function AnswerCard({
             <GradeSummary
               grade={revealed.grade}
               timeMs={timeMs}
+              reason={reason}
               autoMs={autoMoving ? autoWaitMs : undefined}
               disabled={!canGrade}
               onChange={() => setChanging(true)}

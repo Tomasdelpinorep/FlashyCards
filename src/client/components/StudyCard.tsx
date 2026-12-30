@@ -215,6 +215,7 @@ export function GradeButtons({
 export function GradeSummary({
   grade,
   timeMs,
+  reason,
   autoMs,
   disabled,
   onChange,
@@ -223,6 +224,8 @@ export function GradeSummary({
   grade: Grade
   /** Answer time (think + type), null for "Show answer". */
   timeMs: number | null
+  /** Why the grade is low although the answer was right ("after 1 miss"), under the grade. */
+  reason: string | null
   /** Auto mode is about to move on in this many ms: a thin bar fills along the bottom. */
   autoMs?: number
   disabled: boolean
@@ -241,8 +244,15 @@ export function GradeSummary({
         <span className="sr-only">{t.grade}</span>
         <span data-testid="auto-grade">
           {gradeNames[grade]}
-          {timeMs !== null && <span className="tabular-nums"> · {formatSecondsIn(timeMs, ui)}</span>}
+          {timeMs !== null && !reason && <span className="tabular-nums"> · {formatSecondsIn(timeMs, ui)}</span>}
         </span>
+        {/* With a reason the time moves down to its line: both fit beside "I was right" at 360 px. */}
+        {reason && (
+          <span data-testid="grade-reason" className="block truncate text-xs font-medium tabular-nums">
+            {timeMs !== null && `${formatSecondsIn(timeMs, ui)} · `}
+            {reason}
+          </span>
+        )}
       </p>
       {onRight && (
         <button type="button" disabled={disabled} onClick={onRight} className={`${small} border border-current`}>
