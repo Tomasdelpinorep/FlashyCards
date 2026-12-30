@@ -4,7 +4,7 @@
  * the wrong cards. Assertions check the database rows, not just the responses.
  */
 import { describe, expect, it } from 'vitest'
-import type { CardResponse, MeResponse, ReviewInput, ReviewQueueResponse, ReviewResponse } from '../../src/shared/schemas'
+import type { CardResponse, DeckStats, MeResponse, ReviewInput, ReviewQueueResponse, ReviewResponse } from '../../src/shared/schemas'
 import { CardState, LEARN_AHEAD_MS, loadSrs, type SrsFields } from '../../src/shared/srs'
 import { clampReviewedAt, submitReview } from '../../src/worker/db/reviews'
 import { setup } from '../helpers/app'
@@ -321,6 +321,12 @@ describe('GET /api/decks/:id/review', () => {
     expect(all.cards.map((c) => c.id)).toEqual(['Katze', 'Hund', 'Wasser', 'Haus', 'essen', 'gehen', 'groß'].map((w) => ids[w]))
     // The soonest due of the queue, not the first card's.
     expect((await queue(ctx, deck, '?limit=4')).nextDueAt).toBe(now - 5 * DAY)
+
+    // The end screen's count is what the next session would hold, without the words waiting in Learn.
+    const stats = async () => ((await (await ctx.as(ALICE, `/api/decks/${deck}/stats`)).json()) as { stats: DeckStats }).stats
+    expect((await stats()).dueNow).toBe((await queue(ctx, deck)).cards.length)
+    ctx.sqlite.prepare('UPDATE cards SET due = ? WHERE state <> 0 OR skip_learn = 1').run(now + 2 * DAY)
+    expect(await stats()).toMatchObject({ dueNow: 0, nextDueAt: now + 2 * DAY, new: 1 })
   })
 
   it('a session fills up with new words after the due ones, and "Practice anyway" brings new words, then the most forgotten, not the just-reviewed', async () => {

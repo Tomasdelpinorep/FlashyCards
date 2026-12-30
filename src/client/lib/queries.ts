@@ -49,15 +49,37 @@ export function useLanguages() {
   })
 }
 
+function fetchStats(deckId: string) {
+  return unwrap<{ stats: DeckStats }>(
+    // The user's local day for dueToday / reviewedToday / newToday.
+    api.decks[':id'].stats.$get({ param: { id: deckId }, query: { tzOffset: String(new Date().getTimezoneOffset()) } }),
+  )
+}
+
 export function useDeckStats(deckId: string | undefined) {
   return useQuery({
     queryKey: keys.stats(deckId ?? ''),
-    queryFn: () =>
-      unwrap<{ stats: DeckStats }>(
-        // The user's local day for dueToday / reviewedToday / newToday.
-        api.decks[':id'].stats.$get({ param: { id: deckId! }, query: { tzOffset: String(new Date().getTimezoneOffset()) } }),
-      ),
+    queryFn: () => fetchStats(deckId!),
     enabled: !!deckId,
+    select: (d) => d.stats,
+  })
+}
+
+/**
+ * What is due once Train session number `round` has ended (`ended`): the stats, fetched after every
+ * grade was saved, so no data means "not known (yet)", never an old count. It has its own key per
+ * round for that reason. Offline it waits, and goes on when the connection is back.
+ */
+export function useDueAfterSession(deckId: string | undefined, round: number, ended: boolean) {
+  return useQuery({
+    queryKey: ['trainEnd', deckId ?? '', round],
+    enabled: !!deckId && ended,
+    gcTime: 0,
+    queryFn: async () => {
+      const { remaining } = await getOutbox().flush()
+      if (remaining > 0) throw new Error('Some reviews are not saved yet')
+      return fetchStats(deckId!)
+    },
     select: (d) => d.stats,
   })
 }

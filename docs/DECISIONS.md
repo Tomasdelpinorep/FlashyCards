@@ -1162,3 +1162,11 @@ overdue, and imported words never studied (due since the import) came before nea
 - **"Practice the N you missed"** on the end screen: the cards graded Again at least once in the
   session, even if right later, as a new session from memory (`practiceMissed`), so it works
   offline. Each has its latest schedule; reviews are saved as usual. The round has its own misses.
+- **The end screen says what is really due.** It used to say "All done · Next card now" with a
+  backlog left, from the due time at the start. Now, once the grades are saved, one `/stats` request
+  per finished session (`useDueAfterSession`) decides. `dueNow` > 0 (same rule as the queue; words
+  waiting in Learn don't count): "Session done, N words still due" and **Keep training**, a new
+  normal session. Otherwise "All done", the time of the next card (`nextDueAt`, new in `/stats`)
+  and "Practice anyway". While that is unknown (loading, offline, error) it says so and claims
+  neither; the missed round works anyway.
+- Only the learner starts a new session from the end screen; a background refetch no longer does.

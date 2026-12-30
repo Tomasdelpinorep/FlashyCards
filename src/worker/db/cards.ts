@@ -407,6 +407,7 @@ export async function deckStats(
          COALESCE(SUM(status = 'ready' AND state = 2 AND stability >= ${STRENGTH_DAYS.mastered}), 0) AS mastered,
          COALESCE(SUM(status = 'ready' AND (state <> 0 OR skip_learn = 1) AND due <= ?1), 0) AS dueNow,
          COALESCE(SUM(status = 'ready' AND (state <> 0 OR skip_learn = 1) AND due < ?2), 0) AS dueToday,
+         MIN(CASE WHEN status = 'ready' AND (state <> 0 OR skip_learn = 1) THEN due END) AS nextDueAt,
          COALESCE(SUM(status = 'duplicate'), 0) AS duplicates,
          COALESCE(SUM(status = 'failed' AND gen_error = 'needs_meaning'), 0) AS needsMeaning,
          (SELECT COUNT(*) FROM review_logs l JOIN cards lc ON lc.id = l.card_id

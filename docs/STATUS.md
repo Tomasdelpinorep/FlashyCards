@@ -17,7 +17,7 @@ Last updated: 2026-11-27
     An empty Enter, or typing / saying "skip", shows the answer (Again).
     Misses before the right answer lower the grade (one Hard, two typed Again).
   - Train starts with the words just missed, then the weakest; its end screen can repeat only the
-    missed ones.
+    missed ones, and says how many words are still due ("Keep training").
   - Learn has a two-step intro with verb tables (prompt v3).
   - Details are in `DECISIONS.md` under "Learn/Train redesign".
 - **QA pass:** commit `5b0a07e`.

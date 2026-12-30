@@ -4,21 +4,25 @@
  * the grade (overridable, keys 1-4). Grading is optimistic: the next card shows at once, the review
  * goes to the outbox (lib/outbox.ts), and learning steps due again soon return to the session
  * queue (lib/session.ts). The "Auto" switch in the header (lib/handsFree.ts) moves on by itself
- * after a correct answer; with the mic switch on, Train runs hands-free. The end screen offers a
- * round with just the cards graded Again (from memory, no refetch: works offline).
+ * after a correct answer; with the mic switch on, Train runs hands-free.
+ *
+ * The end screen offers a round with just the cards graded Again (from memory, no refetch: works
+ * offline). Once the grades are saved it asks what is due now (useDueAfterSession): words still
+ * due -> "Keep training" (a new normal queue); nothing -> "All done" and "Practice anyway" (`ahead`).
+ * Until that is known it claims neither.
  */
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { cardFaces, pickDirection, type FaceDirection } from '../../shared/display'
-import { DEFAULT_USER_SETTINGS, type StudyDirection } from '../../shared/schemas'
+import { DEFAULT_USER_SETTINGS, type ReviewQueueResponse, type StudyDirection } from '../../shared/schemas'
 import { formatInterval, loadSrs, previewIntervals, type Grade, type Srs } from '../../shared/srs'
 import { NoDecks } from '../components/NoDecks'
 import { AnswerCard } from '../components/AnswerCard'
 import { btnPrimary, btnSecondary, card as cardClass, ErrorText, hideWhileTyping, muted, Screen } from '../components/ui'
 import { useCurrentDeck } from '../lib/deck'
 import { autoSwitch, autoTimes, useSwitch } from '../lib/handsFree'
-import { enqueueReview, useMe, useReviewQueue, useUpdateMe } from '../lib/queries'
+import { enqueueReview, useDueAfterSession, useMe, useReviewQueue, useUpdateMe } from '../lib/queries'
 import { currentCard, gradeCard, practiceMissed, startSession, type Session } from '../lib/session'
 import { stopSpeaking } from '../lib/tts'
 import { messages, useT, useUiLang } from '../lib/i18n'
@@ -34,10 +38,15 @@ const M = messages(
     reviewed: (n: number) => ` · ${n} reviewed`,
     autoLabel: 'Auto mode: move on by itself',
     auto: 'Auto',
-    now: 'now',
-    inTime: (d: string) => `in ${d}`,
     allDone: 'All done',
-    nextCard: (when: string) => ` · Next card ${when}`,
+    sessionDone: 'Session done',
+    stillDue: (n: number) => `${n} ${n === 1 ? 'word' : 'words'} still due`,
+    checking: 'Checking what’s still due…',
+    offline: 'You’re offline',
+    unknown: 'Couldn’t check what’s still due.',
+    tryAgain: 'Try again',
+    keepTraining: 'Keep training',
+    nextCard: (d: string) => `Next card in ${d}`,
     summary: (n: number, pct: number) => `${n} ${n === 1 ? 'card' : 'cards'} reviewed · ${pct}% correct`,
     nothingDue: 'Nothing due right now',
     noWords: 'No words to train yet',
@@ -56,10 +65,15 @@ const M = messages(
     reviewed: (n) => ` · ${n} ${n === 1 ? 'repasada' : 'repasadas'}`,
     autoLabel: 'Modo automático: pasa solo a la siguiente',
     auto: 'Auto',
-    now: 'ahora',
-    inTime: (d) => `en ${d}`,
     allDone: 'Todo hecho',
-    nextCard: (when) => ` · Siguiente tarjeta ${when}`,
+    sessionDone: 'Sesión terminada',
+    stillDue: (n) => (n === 1 ? 'Queda 1 palabra pendiente' : `Quedan ${n} palabras pendientes`),
+    checking: 'Comprobando qué queda pendiente…',
+    offline: 'Estás sin conexión',
+    unknown: 'No se pudo comprobar qué queda pendiente.',
+    tryAgain: 'Reintentar',
+    keepTraining: 'Seguir repasando',
+    nextCard: (d) => `Siguiente tarjeta en ${d}`,
     summary: (n, pct) => `${n} ${n === 1 ? 'tarjeta repasada' : 'tarjetas repasadas'} · ${pct}% correctas`,
     nothingDue: 'Nada pendiente ahora mismo',
     noWords: 'Todavía no hay palabras para repasar',
@@ -89,11 +103,19 @@ export function Train() {
   const [now, setNow] = useState(() => Date.now())
   const [flipped, setFlipped] = useState(false)
   const auto = useSwitch(autoSwitch)
+  /** From the queue: when the next card is due, for a session that opens empty. */
   const [nextDue, setNextDue] = useState<number | null>(null)
+  /** Counts the sessions started on this screen. */
+  const [round, setRound] = useState(0)
   // Direction and start time of the card on screen, fixed when it appears (Mixed picks at random).
   const shown = useRef<{ key: string; direction: FaceDirection; at: number } | null>(null)
-  /** The deck of the card on screen (null: none). That card stays until graded; see below. */
-  const onScreen = useRef<string | null>(null)
+  /** A card is on screen: it stays until graded (see below). */
+  const onScreen = useRef(false)
+  /** The end screen of a session is showing. */
+  const atEnd = useRef(false)
+  const sessionDeck = useRef<string | null>(null)
+  /** The learner asked for a new session (Keep training, Practice anyway). */
+  const requested = useRef(false)
 
   useEffect(() => {
     let alive = true
@@ -106,21 +128,43 @@ export function Train() {
     }
   }, [])
 
-  // A fresh queue (first load, or "Practice anyway") starts a new session. A background refetch
-  // (words finished generating) must not: it would swap the card, its typed answer and its clock.
-  useEffect(() => {
-    if (!query.data || (deck && onScreen.current === deck.id)) return
-    setSession(startSession(query.data.cards))
-    setNextDue(query.data.nextDueAt)
+  const begin = (s: Session) => {
+    requested.current = false
+    setSession(s)
+    setRound((n) => n + 1)
     setFlipped(false)
     setNow(Date.now())
+  }
+
+  // A fresh queue (first load, or asked for) starts a new session. A background refetch (words
+  // finished generating) must not: it would swap the card, its typed answer and its clock, or
+  // sweep the end screen away.
+  const beginFrom = (data: ReviewQueueResponse) => {
+    if (!deck) return
+    if (sessionDeck.current === deck.id && (onScreen.current || (atEnd.current && !requested.current))) return
+    sessionDeck.current = deck.id
+    setNextDue(data.nextDueAt)
+    begin(startSession(data.cards))
+  }
+  useEffect(() => {
+    if (query.data) beginFrom(query.data)
   }, [query.data])
+
+  /** A new session from the server: the normal queue, or with `ahead` the "Practice anyway" one. */
+  const fetchSession = (wantAhead: boolean) => {
+    requested.current = true
+    if (ahead !== wantAhead) return setAhead(wantAhead)
+    // The effect above misses a queue identical to the last one, so start from the result too.
+    void query.refetch().then((r) => {
+      if (r.isSuccess && requested.current) beginFrom(r.data)
+    })
+  }
 
   // Learning steps come due while the screen is open. Only with no card on screen: `now` picks the
   // card, so a step coming due would replace the one being answered.
   useEffect(() => {
     const t = setInterval(() => {
-      if (onScreen.current === null) setNow(Date.now())
+      if (!onScreen.current) setNow(Date.now())
     }, TICK_MS)
     return () => clearInterval(t)
   }, [])
@@ -134,7 +178,10 @@ export function Train() {
   if (current && cardKey && shown.current?.key !== cardKey) {
     shown.current = { key: cardKey, direction: pickDirection(mode), at: Date.now() }
   }
-  onScreen.current = current && deck ? deck.id : null
+  onScreen.current = !!current
+  const ended = !!session && !current && session.reviewed > 0
+  atEnd.current = ended
+  const after = useDueAfterSession(deck?.id, round, ended)
   const direction = shown.current?.direction ?? 'target-source'
 
   const faces = useMemo(
@@ -162,7 +209,6 @@ export function Train() {
       })
       stopSpeaking()
       setSession(gradeCard(session, current, g, after, reviewedAt))
-      setNextDue((n) => (n === null || after.due < n ? after.due : n))
       setFlipped(false)
       setNow(reviewedAt)
     },
@@ -222,7 +268,7 @@ export function Train() {
       </div>
 
       <ErrorText error={query.error ?? srsError ?? updateMe.error} />
-      {(query.isPending || !session) && !query.error && <p className={muted}>{tr.loading}</p>}
+      {!session && !query.error && <p className={muted}>{tr.loading}</p>}
 
       {session && current && faces && (
         <>
@@ -251,17 +297,16 @@ export function Train() {
       {session && !current && (
         <AllDone
           session={session}
-          nextDue={nextDue}
+          nextDue={ended ? (after.data?.nextDueAt ?? null) : nextDue}
           now={now}
-          canPracticeAhead={nextDue !== null}
-          onPractice={() => {
-            if (ahead) void query.refetch()
-            else setAhead(true)
-          }}
-          onPracticeMissed={() => {
-            setSession(practiceMissed(session))
-            setNow(Date.now())
-          }}
+          due={after.data?.dueNow ?? null}
+          failed={after.isError}
+          offline={query.isPaused || (after.isPaused && !after.data)}
+          busy={query.isFetching || query.isPaused}
+          onRetry={() => void after.refetch()}
+          onKeepTraining={() => fetchSession(false)}
+          onPractice={() => fetchSession(true)}
+          onPracticeMissed={() => begin(practiceMissed(session))}
         />
       )}
     </Screen>
@@ -293,39 +338,55 @@ function AutoSwitch({ on, onToggle }: { on: boolean; onToggle: () => void }) {
   )
 }
 
+/**
+ * No card to show. After a session: what is still due decides (`due`, null while not known). With
+ * nothing reviewed, the session opened empty: nothing is due, or there are no words at all.
+ */
 function AllDone({
   session,
   nextDue,
   now,
-  canPracticeAhead,
+  due,
+  failed,
+  offline,
+  busy,
+  onRetry,
+  onKeepTraining,
   onPractice,
   onPracticeMissed,
 }: {
   session: Session
   nextDue: number | null
   now: number
-  canPracticeAhead: boolean
+  due: number | null
+  failed: boolean
+  offline: boolean
+  /** A new session is being fetched. */
+  busy: boolean
+  onRetry: () => void
+  onKeepTraining: () => void
   onPractice: () => void
   onPracticeMissed: () => void
 }) {
   const t = useT(M)
   const ui = useUiLang()
-  const next = nextDue === null ? null : nextDue <= now ? t.now : t.inTime(formatInterval(nextDue - now, ui))
-  const accuracy = session.reviewed > 0 ? Math.round((100 * session.correct) / session.reviewed) : null
-  // "All done" only after a session; with nothing reviewed it says why there is nothing here.
-  const title = session.reviewed > 0 ? t.allDone : canPracticeAhead ? t.nothingDue : t.noWords
+  const reviewed = session.reviewed > 0
+  const noWords = !reviewed && nextDue === null
+  const known = !reviewed || due !== null
+  const stillDue = reviewed && !!due
+  const title = !reviewed ? (noWords ? t.noWords : t.nothingDue) : due === 0 ? t.allDone : t.sessionDone
+  // A time that has passed since (the screen was left open) is left out.
+  const next = nextDue !== null && nextDue > now ? t.nextCard(formatInterval(nextDue - now, ui)) : null
+  const status = offline ? t.offline : stillDue ? t.stillDue(due) : known ? next : failed ? t.unknown : t.checking
+  const second = session.missed.length > 0 ? btnSecondary : btnPrimary
   return (
     <section className={`${cardClass} flex flex-col gap-3 text-center`}>
-      <p className="text-xl font-semibold">
-        {title}
-        {next ? t.nextCard(next) : ''}
-      </p>
-      {accuracy !== null && (
-        <p className={muted}>
-          {t.summary(session.reviewed, accuracy)}
-        </p>
-      )}
-      {!canPracticeAhead && session.reviewed === 0 && (
+      <div aria-live="polite" className="flex flex-col gap-1">
+        <p className="text-xl font-semibold">{title}</p>
+        {status && <p className="font-medium">{status}</p>}
+      </div>
+      {reviewed && <p className={muted}>{t.summary(session.reviewed, Math.round((100 * session.correct) / session.reviewed))}</p>}
+      {noWords && (
         <>
           <p className={muted}>{t.nothing}</p>
           <Link to="/add" className={btnPrimary}>
@@ -338,12 +399,24 @@ function AllDone({
           {t.practiceMissed(session.missed.length)}
         </button>
       )}
-      {canPracticeAhead && (
-        <button type="button" className={btnSecondary} onClick={onPractice}>
-          {t.practice}
+      {stillDue ? (
+        <button type="button" className={second} disabled={busy} onClick={onKeepTraining}>
+          {t.keepTraining}
         </button>
+      ) : known ? (
+        !noWords && (
+          <button type="button" className={btnSecondary} disabled={busy} onClick={onPractice}>
+            {t.practice}
+          </button>
+        )
+      ) : failed && !offline ? (
+        <button type="button" className={btnSecondary} onClick={onRetry}>
+          {t.tryAgain}
+        </button>
+      ) : (
+        // While checking, holds the place of the button to come.
+        !offline && <div aria-hidden="true" className="h-12" />
       )}
     </section>
   )
 }
-

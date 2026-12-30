@@ -369,10 +369,12 @@ export type DeckStats = {
   practice: number
   strong: number
   mastered: number
-  /** Ready, already-studied cards due now, including the 20-minute learn-ahead (what Train shows). */
+  /** Ready cards in Train (studied, or imported to skip Learn) due now, including the 20-minute learn-ahead (what Train shows). */
   dueNow: number
   /** Ready, already-studied cards due before the end of the user's local day. */
   dueToday: number
+  /** When the soonest card in Train is due (the past when dueNow > 0); null if there is none. */
+  nextDueAt: number | null
   /** Reviews of this deck's cards since the start of the user's local day. */
   reviewedToday: number
   /** New cards studied for the first time today (their first review was today). */
