@@ -702,8 +702,16 @@
 
 ## Grading from answer time (replaces the four grade buttons as the main UI)
 - **Measured** in AnswerInput (`src/client/lib/answerTiming.ts` VisibleClock, paused while
-  `document.hidden`): thinkMs = answer box ready -> first keystroke or speech start; typeMs = first
-  input -> correct answer (none for a spoken answer). Each capped at 60 s (`TIMING_CAP_MS`).
+  `document.hidden`). Typed: thinkMs = answer box ready -> first keystroke, typeMs = first
+  keystroke -> correct answer, with every correction. Spoken: thinkMs = answer box ready -> start of
+  the utterance that was right, no typeMs. Each capped at 60 s (`TIMING_CAP_MS`).
+- **Spoken attempts before the right one count** (fixed 2026-12). The clock used to stop at the first
+  sound, so a miss at 2 s and the right word at 10 s showed "Good · 2.0 s". An utterance starts at its
+  first transcript (`utteranceStart`); the recognizer's "speech started" event fires on any noise, so
+  it is used only when words follow within 1.5 s.
+- **The card on screen stays until it is graded** (Train and Learn). A learning step coming due (15 s
+  tick) or a background refetch of the queue used to be able to swap it mid-answer, which lost the
+  typed text and restarted the clock.
 - **Par** (`src/shared/answerTiming.ts`, pure, unit-tested): points of the expected answer (the
   matched one) = 1 per letter, +2 per letter outside a-z (the language's answerFolds: ä ö ü ß,
   accents), +1 per space/hyphen, +2 when the article is required; typePar = points x secPerPoint.

@@ -50,7 +50,7 @@ Last updated: 2026-11-27
    run `npm run seed:sql`, commit, migrate. Applied seed migrations are never rewritten.
 
 ## Testing (`DECISIONS.md` "Testing policy")
-- **Vitest: 47 tests in 9 files, ~2 s.** FSRS scheduling (`test/shared/srs`), answer checking
+- **Vitest: 48 tests in 9 files, ~2 s.** FSRS scheduling (`test/shared/srs`), answer checking
   (`test/shared/answers`), the offline outbox (`test/client/outbox`), saving reviews and the Train
   queue (`test/worker/reviews`), auth and user isolation (`auth`), migrations (`migrations`), one
   import happy path (`import`), the language switch (`language`), dictionary integrity (`dictionary`).

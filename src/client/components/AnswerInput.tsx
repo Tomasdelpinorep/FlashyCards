@@ -17,13 +17,14 @@
  *   typing still works. Interim transcripts fill the box and flip on an exact match, but start
  *   no pause timer (that would hint mid-utterance); the final result gets the soft check. Any
  *   other recognition error is shown (lib/speech.ts speechErrorMessage) and turns the switch off.
- * - Timing (src/shared/answerTiming.ts): thinkMs = box ready -> first keystroke or speech start,
- *   typeMs = first input -> the reported result (null when spoken); time on a hidden page
- *   does not count (lib/answerTiming.ts VisibleClock).
+ * - Timing (src/shared/answerTiming.ts): typed: thinkMs = box ready -> first keystroke, typeMs =
+ *   from there to the reported result, corrections included. Spoken: thinkMs = box ready -> start
+ *   of the utterance reported (utteranceStart), typeMs null; earlier misses, typing and noise just
+ *   count as time gone by. Time on a hidden page does not count (lib/answerTiming.ts VisibleClock).
  */
 import { useEffect, useRef, useState } from 'react'
 import { checkAnyAnswer, isSkipCommand, type CheckResult, type Expected } from '../../shared/answerCheck'
-import { capTiming, type Timing } from '../../shared/answerTiming'
+import { capTiming, utteranceStart, type Timing } from '../../shared/answerTiming'
 import { isLanguageCode, LANGUAGES } from '../../shared/languages'
 import { browserLacksSpeechService, isSpeechSupported, speechErrorMessage, startListening } from '../lib/speech'
 import { VisibleClock } from '../lib/answerTiming'
@@ -123,8 +124,10 @@ export function AnswerInput({
   const inputRef = useRef<HTMLInputElement>(null)
   const micRef = useRef<HTMLButtonElement>(null)
   const clock = useRef<VisibleClock | null>(null)
-  /** Visible ms from the box being ready to the first keystroke / speech, once known. */
+  /** Visible ms from the box being ready to the first keystroke, once known. */
   const firstInput = useRef<number | null>(null)
+  /** Visible ms at which the current recognition reported speech, and non-empty transcripts. */
+  const heardAt = useRef<{ sounds: number[]; texts: number[] }>({ sounds: [], texts: [] })
 
   const config = isLanguageCode(lang) ? LANGUAGES[lang] : null
   const langName = languageName(lang)
@@ -140,9 +143,7 @@ export function AnswerInput({
     }
   }, [])
 
-  const markInput = () => {
-    if (firstInput.current === null) firstInput.current = clock.current?.elapsed() ?? 0
-  }
+  const elapsed = () => clock.current?.elapsed() ?? 0
 
   /** The card is answered or skipped: no more checks or listening. False if it already was. */
   const finish = (): boolean => {
@@ -160,8 +161,8 @@ export function AnswerInput({
   /** `spoken`: the result came from speech (no typing component). */
   const report = (r: CheckResult & { input: string }, spoken: boolean) => {
     if (!finish()) return
-    const end = clock.current?.elapsed() ?? 0
-    const first = firstInput.current ?? end
+    const end = elapsed()
+    const first = (spoken ? utteranceStart(heardAt.current.sounds, heardAt.current.texts) : firstInput.current) ?? end
     onResult({ ...r, timing: capTiming(first, spoken ? null : end - first) })
   }
 
@@ -177,7 +178,7 @@ export function AnswerInput({
 
   /** `timer`: start the pause check (typing only; speech gets its check on the final result). */
   const change = (v: string, timer = true) => {
-    if (v) markInput()
+    if (v && timer) firstInput.current ??= elapsed()
     onActivity?.()
     setValue(v)
     setHint(null)
@@ -207,6 +208,7 @@ export function AnswerInput({
     let ended = false
     let heard = false
     let fatal = false
+    heardAt.current = { sounds: [], texts: [] }
     setListening(true)
     setHearing(false)
     const stop = startListening({
@@ -214,17 +216,19 @@ export function AnswerInput({
       onInterim: (text) => {
         if (!text || cancelled) return
         heard = true
+        heardAt.current.texts.push(elapsed())
         change(text, false)
       },
       onSpeech: () => {
         if (cancelled) return
-        markInput()
+        heardAt.current.sounds.push(elapsed())
         onActivity?.()
         setHearing(true)
       },
       onFinal: (all) => {
         if (all.length === 0 || cancelled) return
         heard = true
+        heardAt.current.texts.push(elapsed())
         setValue(all[0]!)
         const live = checkAnyAnswer(all, expected, lang, 'live')
         if (live.verdict === 'correct') report(live, true)

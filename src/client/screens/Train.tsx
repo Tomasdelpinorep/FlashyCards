@@ -89,6 +89,8 @@ export function Train() {
   const [nextDue, setNextDue] = useState<number | null>(null)
   // Direction and start time of the card on screen, fixed when it appears (Mixed picks at random).
   const shown = useRef<{ key: string; direction: FaceDirection; at: number } | null>(null)
+  /** The deck of the card on screen (null: none). That card stays until graded; see below. */
+  const onScreen = useRef<string | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -101,18 +103,22 @@ export function Train() {
     }
   }, [])
 
-  // A fresh queue (first load, or "Practice anyway") starts a new session.
+  // A fresh queue (first load, or "Practice anyway") starts a new session. A background refetch
+  // (words finished generating) must not: it would swap the card, its typed answer and its clock.
   useEffect(() => {
-    if (!query.data) return
+    if (!query.data || (deck && onScreen.current === deck.id)) return
     setSession(startSession(query.data.cards))
     setNextDue(query.data.nextDueAt)
     setFlipped(false)
     setNow(Date.now())
   }, [query.data])
 
-  // Learning steps come due while the screen is open.
+  // Learning steps come due while the screen is open. Only with no card on screen: `now` picks the
+  // card, so a step coming due would replace the one being answered.
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), TICK_MS)
+    const t = setInterval(() => {
+      if (onScreen.current === null) setNow(Date.now())
+    }, TICK_MS)
     return () => clearInterval(t)
   }, [])
 
@@ -123,6 +129,7 @@ export function Train() {
   if (current && cardKey && shown.current?.key !== cardKey) {
     shown.current = { key: cardKey, direction: pickDirection(mode), at: Date.now() }
   }
+  onScreen.current = current && deck ? deck.id : null
   const direction = shown.current?.direction ?? 'target-source'
 
   const faces = useMemo(
@@ -158,11 +165,11 @@ export function Train() {
   )
 
   const changeMode = (m: StudyDirection) => {
+    if (m === mode) return
     setMode(m)
     if (settings?.studyDirection !== m) updateMe.mutate({ settings: { studyDirection: m } })
     // Re-pick the direction of the card on screen unless it was already flipped.
     if (!flipped && shown.current) shown.current = { ...shown.current, direction: pickDirection(m) }
-    setNow(Date.now())
   }
 
   if (!deck) {

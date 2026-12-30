@@ -146,6 +146,8 @@ export function Learn() {
   const introRef = useRef<HTMLElement>(null)
   // Direction and start time of the card on screen, fixed when it appears (Mixed picks at random).
   const shown = useRef<{ key: string; direction: FaceDirection; at: number } | null>(null)
+  /** The deck of the card on screen (null: none). That card stays until answered; see below. */
+  const onScreen = useRef<string | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -162,7 +164,8 @@ export function Learn() {
   // the server already has every earlier grade; cards left mid-step come back from /review.
   useEffect(() => {
     const data = query.data
-    if (!data || !deck) return
+    // A background refetch (words finished generating) must not restart the card on screen.
+    if (!data || !deck || onScreen.current === deck.id) return
     let alive = true
     const resume = loadResume(sessionStore(), deck.id, Date.now())
     const pendingIds = new Set(getOutbox().pending().map((e) => e.review.cardId))
@@ -188,8 +191,11 @@ export function Learn() {
     // Once per fetched page: deck and extra are part of the query key.
   }, [query.data])
 
+  // Learning steps come due while the screen is open. Only with no card on screen: `now` picks the
+  // card, so a step coming due would replace the one being answered.
   useEffect(() => {
     const t = setInterval(() => {
+      if (onScreen.current !== null) return
       const n = Date.now()
       setNow(n)
       setSession((s) => (s ? tick(s, n) : s))
@@ -204,6 +210,7 @@ export function Learn() {
   if (step && step.kind !== 'done' && stepKey && shown.current?.key !== stepKey) {
     shown.current = { key: stepKey, direction: pickDirection(settings?.studyDirection ?? 'target-source'), at: Date.now() }
   }
+  onScreen.current = step && step.kind !== 'done' && deck ? deck.id : null
   const direction = shown.current?.direction ?? 'target-source'
   useScrollHint(introRef, step?.kind === 'intro' ? `${step.card.id}:${introStep}` : null)
   const done = step?.kind === 'done'
