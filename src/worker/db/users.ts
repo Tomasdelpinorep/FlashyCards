@@ -1,3 +1,4 @@
+import { localDay } from '../../shared/day'
 import { DEFAULT_USER_SETTINGS, parseSettings, UserSettingsSchema, type UserDTO, type UserSettings } from '../../shared/schemas'
 import { DEFAULT_UI_LANGUAGE, type UiLanguage } from '../../shared/languages'
 import { defaultDeckFor } from './decks'
@@ -7,6 +8,10 @@ export type UserRow = {
   email: string
   display_name: string | null
   settings_json: string
+  /** IANA name sent by the browser; null until then. */
+  timezone: string | null
+  /** Local day the timezone was first stored; no daily_activity row is older. */
+  streak_start_day: string | null
   created_at: number
 }
 
@@ -52,7 +57,8 @@ export async function upsertUser(db: D1Database, rawEmail: string, uiLang: UiLan
 export async function updateUser(
   db: D1Database,
   id: string,
-  patch: { displayName?: string | null; settings?: UserSettings },
+  patch: { displayName?: string | null; settings?: UserSettings; timezone?: string },
+  now = Date.now(),
 ): Promise<UserRow> {
   const sets: string[] = []
   const params: unknown[] = []
@@ -63,6 +69,11 @@ export async function updateUser(
   if (patch.settings !== undefined) {
     sets.push('settings_json = ?')
     params.push(JSON.stringify(patch.settings))
+  }
+  if (patch.timezone !== undefined) {
+    // The first timezone starts the streak; later ones (travel) keep that day.
+    sets.push('timezone = ?', 'streak_start_day = COALESCE(streak_start_day, ?)')
+    params.push(patch.timezone, localDay(now, patch.timezone))
   }
   if (sets.length > 0) {
     await db
@@ -85,6 +96,7 @@ export function toUserDTO(row: UserRow): UserDTO {
     email: row.email,
     displayName: row.display_name,
     settings: userSettings(row),
+    timezone: row.timezone,
     createdAt: row.created_at,
   }
 }

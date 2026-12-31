@@ -42,6 +42,8 @@ export function createOutbox(opts: {
   send: (review: ReviewInput) => Promise<SendResult>
   key?: string
   onChange?: (pending: number) => void
+  /** After a drain in which the server saved at least one review. */
+  onSent?: () => void
 }): Outbox {
   const key = opts.key ?? OUTBOX_KEY
   // Insertion-ordered map: review id -> entry. Memory is the fallback when storage fails.
@@ -108,6 +110,7 @@ export function createOutbox(opts: {
       if (result === 'ack') sent++
       else dropped++
     }
+    if (sent > 0) opts.onSent?.()
     return { sent, dropped, remaining: load().size }
   }
 
@@ -148,6 +151,14 @@ type BrowserGlobals = {
 
 let browserOutbox: Outbox | null = null
 
+const sentListeners = new Set<() => void>()
+
+/** Calls `fn` each time reviews have been saved on the server; returns the unsubscribe function. */
+export function onReviewsSent(fn: () => void): () => void {
+  sentListeners.add(fn)
+  return () => void sentListeners.delete(fn)
+}
+
 function browserStorage(g: BrowserGlobals): KeyValueStorage | null {
   try {
     return g.localStorage ?? null
@@ -182,6 +193,7 @@ export function getOutbox(): Outbox {
         }, RETRY_INTERVAL_MS)
       }
     },
+    onSent: () => sentListeners.forEach((fn) => fn()),
   })
   browserOutbox = outbox
   g.addEventListener?.('online', () => void outbox.flush())

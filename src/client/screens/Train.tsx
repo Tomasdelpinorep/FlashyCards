@@ -15,14 +15,14 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { cardFaces, pickDirection, type FaceDirection } from '../../shared/display'
-import { DEFAULT_USER_SETTINGS, type ReviewQueueResponse, type StudyDirection } from '../../shared/schemas'
+import { DEFAULT_USER_SETTINGS, type ProgressResponse, type ReviewQueueResponse, type StudyDirection } from '../../shared/schemas'
 import { formatInterval, loadSrs, previewIntervals, type Grade, type Srs } from '../../shared/srs'
 import { NoDecks } from '../components/NoDecks'
 import { AnswerCard } from '../components/AnswerCard'
 import { btnPrimary, btnSecondary, card as cardClass, ErrorText, hideWhileTyping, muted, Screen } from '../components/ui'
 import { useCurrentDeck } from '../lib/deck'
 import { autoSwitch, autoTimes, useSwitch } from '../lib/handsFree'
-import { enqueueReview, useDueAfterSession, useMe, useReviewQueue, useUpdateMe } from '../lib/queries'
+import { enqueueReview, useDueAfterSession, useMe, useProgressAfterSession, useReviewQueue, useUpdateMe } from '../lib/queries'
 import { currentCard, gradeCard, practiceMissed, startSession, type Session } from '../lib/session'
 import { stopSpeaking } from '../lib/tts'
 import { messages, useT, useUiLang } from '../lib/i18n'
@@ -48,6 +48,8 @@ const M = messages(
     keepTraining: 'Keep training',
     nextCard: (d: string) => `Next card in ${d}`,
     summary: (n: number, pct: number) => `${n} ${n === 1 ? 'card' : 'cards'} reviewed · ${pct}% correct`,
+    goal: (n: number, goal: number) => `Today’s goal: ${n} / ${goal} words`,
+    goalReached: (streak: number) => `Goal reached · ${streak}-day streak`,
     nothingDue: 'Nothing due right now',
     noWords: 'No words to train yet',
     nothing: 'Add some words; they show up here to practise straight away.',
@@ -75,6 +77,8 @@ const M = messages(
     keepTraining: 'Seguir repasando',
     nextCard: (d) => `Siguiente tarjeta en ${d}`,
     summary: (n, pct) => `${n} ${n === 1 ? 'tarjeta repasada' : 'tarjetas repasadas'} · ${pct}% correctas`,
+    goal: (n, goal) => `Objetivo de hoy: ${n} / ${goal} palabras`,
+    goalReached: (streak) => `Objetivo cumplido · racha de ${streak} ${streak === 1 ? 'día' : 'días'}`,
     nothingDue: 'Nada pendiente ahora mismo',
     noWords: 'Todavía no hay palabras para repasar',
     nothing: 'Añade algunas palabras; aparecen aquí para practicarlas enseguida.',
@@ -182,6 +186,7 @@ export function Train() {
   const ended = !!session && !current && session.reviewed > 0
   atEnd.current = ended
   const after = useDueAfterSession(deck?.id, round, ended)
+  const progress = useProgressAfterSession(round, ended)
   const direction = shown.current?.direction ?? 'target-source'
 
   const faces = useMemo(
@@ -300,10 +305,14 @@ export function Train() {
           nextDue={ended ? (after.data?.nextDueAt ?? null) : nextDue}
           now={now}
           due={after.data?.dueNow ?? null}
+          progress={progress.data}
           failed={after.isError}
           offline={query.isPaused || (after.isPaused && !after.data)}
           busy={query.isFetching || query.isPaused}
-          onRetry={() => void after.refetch()}
+          onRetry={() => {
+            void after.refetch()
+            void progress.refetch()
+          }}
           onKeepTraining={() => fetchSession(false)}
           onPractice={() => fetchSession(true)}
           onPracticeMissed={() => begin(practiceMissed(session))}
@@ -347,6 +356,7 @@ function AllDone({
   nextDue,
   now,
   due,
+  progress,
   failed,
   offline,
   busy,
@@ -359,6 +369,8 @@ function AllDone({
   nextDue: number | null
   now: number
   due: number | null
+  /** The daily goal, once every grade is saved. */
+  progress: ProgressResponse | undefined
   failed: boolean
   offline: boolean
   /** A new session is being fetched. */
@@ -385,7 +397,15 @@ function AllDone({
         <p className="text-xl font-semibold">{title}</p>
         {status && <p className="font-medium">{status}</p>}
       </div>
-      {reviewed && <p className={muted}>{t.summary(session.reviewed, Math.round((100 * session.correct) / session.reviewed))}</p>}
+      {reviewed && (
+        <div className={`${muted} flex flex-col gap-1`}>
+          <p>{t.summary(session.reviewed, Math.round((100 * session.correct) / session.reviewed))}</p>
+          {/* Keeps its line while unknown (saving, offline), so nothing below moves. */}
+          <p className="min-h-5" data-testid="goal-line">
+            {progress && (progress.today.met ? t.goalReached(progress.streak) : t.goal(progress.today.words, progress.today.goal))}
+          </p>
+        </div>
+      )}
       {noWords && (
         <>
           <p className={muted}>{t.nothing}</p>

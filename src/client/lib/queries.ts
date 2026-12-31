@@ -12,6 +12,7 @@ import type {
   ImportResponse,
   LearnQueueResponse,
   MeResponse,
+  ProgressResponse,
   RetryFailedResponse,
   ReviewInput,
   ReviewQueueResponse,
@@ -29,6 +30,7 @@ export type CardStatusFilter = 'pending' | 'ready' | 'failed' | 'suspended' | 'd
 export const keys = {
   me: ['me'] as const,
   languages: ['languages'] as const,
+  progress: ['progress'] as const,
   stats: (deckId: string) => ['decks', deckId, 'stats'] as const,
   cards: (deckId: string, status?: string, q?: string) => ['decks', deckId, 'cards', status ?? 'all', q ?? ''] as const,
   deck: (deckId: string) => ['decks', deckId] as const,
@@ -81,6 +83,37 @@ export function useDueAfterSession(deckId: string | undefined, round: number, en
       return fetchStats(deckId!)
     },
     select: (d) => d.stats,
+  })
+}
+
+const fetchProgress = () => unwrap<ProgressResponse>(api.progress.$get())
+
+/**
+ * Today's goal and the streak. Always refetched on mount: studying, adding or suspending words and
+ * midnight all change it. Waits for the outbox first, so answers just given are counted.
+ */
+export function useProgress() {
+  return useQuery({
+    queryKey: keys.progress,
+    staleTime: 0,
+    queryFn: async () => {
+      await getOutbox().flush().catch(() => undefined)
+      return fetchProgress()
+    },
+  })
+}
+
+/** The same for a Train end screen: no data until every grade is saved, as in useDueAfterSession. */
+export function useProgressAfterSession(round: number, ended: boolean) {
+  return useQuery({
+    queryKey: ['progressEnd', round],
+    enabled: ended,
+    gcTime: 0,
+    queryFn: async () => {
+      const { remaining } = await getOutbox().flush()
+      if (remaining > 0) throw new Error('Some reviews are not saved yet')
+      return fetchProgress()
+    },
   })
 }
 
@@ -211,6 +244,7 @@ export function useUpdateMe() {
     mutationFn: (body: UpdateMeInput) => unwrap<MeResponse>(api.me.$patch({ json: body })),
     onSuccess: (data, body) => {
       qc.setQueryData<MeResponse>(keys.me, data)
+      if (body.timezone || body.settings?.dailyGoal !== undefined) void qc.invalidateQueries({ queryKey: keys.progress })
       // A new app language converts the decks (meanings, examples): refetch everything else.
       if (body.settings?.uiLang) void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== keys.me[0] })
     },

@@ -92,6 +92,22 @@ function HowToEn() {
         </p>
       </Section>
 
+      <Section title="Daily goal and streak">
+        <p>
+          Your daily goal is how many different words to study in a day: 10 to start with, or any number from 5 to 100 under{' '}
+          <B>Daily goal</B> in Settings. Home shows today's words and your streak: how many days in a row you've reached the goal.
+        </p>
+        <ul className="list-disc space-y-1 pl-5">
+          <li>Words count in Learn and in Train, in any deck and with any grade. The same word counts once a day.</li>
+          <li>If you have fewer words ready than your goal, studying all of them is enough.</li>
+          <li>Today can't break your streak until it's over. A day that ends below the goal does.</li>
+          <li>
+            If you change the goal, it applies from today, or from tomorrow if you've already reached today's. Past days don't change.
+          </li>
+          <li>Answers given offline count for the day you gave them, once they're sent (within a week).</li>
+        </ul>
+      </Section>
+
       <Section title="Adding words">
         <p>
           Tap <B>Add words</B>. There are two tabs:
@@ -254,6 +270,9 @@ function HowToEn() {
             <B>Hide the sentence on the front</B>: shows only the word until you reveal the answer, which makes it harder.
           </li>
           <li>
+            <B>Daily goal</B>: how many different words to study each day to keep your streak.
+          </li>
+          <li>
             <B>Theme</B>: the app's colours (System follows your device's light or dark mode, or pick Light, Dark, Sepia, Solarized
             Light, Nord or Dracula); saved on this device only.
           </li>
@@ -366,6 +385,23 @@ function HowToEs() {
           Las palabras suben cada vez que las recuerdas en Repasar, y vuelven a Débiles cuando las fallas. La lista de Palabras y la
           página de cada palabra usan los mismos colores.
         </p>
+      </Section>
+
+      <Section title="Objetivo diario y racha">
+        <p>
+          Tu objetivo diario es cuántas palabras distintas estudiar en un día: 10 al principio, o el número que quieras de 5 a 100 en{' '}
+          <B>Objetivo diario</B>, en Ajustes. Inicio muestra las palabras de hoy y tu racha: cuántos días seguidos has cumplido el
+          objetivo.
+        </p>
+        <ul className="list-disc space-y-1 pl-5">
+          <li>Cuentan las palabras de Aprender y de Repasar, en cualquier mazo y con cualquier nota. La misma palabra cuenta una vez al día.</li>
+          <li>Si tienes menos palabras listas que tu objetivo, basta con estudiarlas todas.</li>
+          <li>El día de hoy no rompe la racha hasta que termina. Un día que acaba sin llegar al objetivo, sí.</li>
+          <li>
+            Si cambias el objetivo, vale desde hoy, o desde mañana si ya has cumplido el de hoy. Los días pasados no cambian.
+          </li>
+          <li>Las respuestas dadas sin conexión cuentan para el día en que las diste, cuando se envían (en menos de una semana).</li>
+        </ul>
       </Section>
 
       <Section title="Añadir palabras">
@@ -538,6 +574,9 @@ function HowToEs() {
           </li>
           <li>
             <B>Ocultar la frase en el anverso</B>: muestra solo la palabra hasta que ves la respuesta, lo que lo hace más difícil.
+          </li>
+          <li>
+            <B>Objetivo diario</B>: cuántas palabras distintas estudiar cada día para mantener tu racha.
           </li>
           <li>
             <B>Tema</B>: los colores de la app (Sistema sigue el modo claro u oscuro de tu dispositivo, o elige Claro, Oscuro, Sepia,

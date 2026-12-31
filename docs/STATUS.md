@@ -1,6 +1,6 @@
 # Project status (handoff)
 
-Last updated: 2026-11-27
+Last updated: 2026-12-31
 
 ## Done (on `main`)
 - **M1–M7 are complete and pushed:**
@@ -44,6 +44,10 @@ Last updated: 2026-11-27
   colour bar and five memory-strength groups (New, Weak, Needs practice, Strong, Mastered) instead of six tiles;
   one "Learn new · N" button (all ready new words, safe to leave midway); How-to link at the bottom.
 
+- **Daily goal and streak** (branch `feature/daily-goal-streak`, not pushed; `DECISIONS.md` "Daily goal and
+  streak"): Today card on Home, a goal line on Train's end screen, "Daily goal" in Settings, `GET /progress`,
+  migration 0008. Release 1 of 5; next: leaderboard, web push, daily reminder, out-of-words alert.
+
 ## Next steps, in order
 1. Push the M8+M9 commit. It is committed on `main` but not pushed, and not deployed.
    - It covers card edit and suspend, the About page, the Settings toggles, the PWA manifest (no service worker), the QA fixes and the en→es check (`DECISIONS.md` "M8+M9").
@@ -53,9 +57,9 @@ Last updated: 2026-11-27
    run `npm run seed:sql`, commit, migrate. Applied seed migrations are never rewritten.
 
 ## Testing (`DECISIONS.md` "Testing policy")
-- **Vitest: 52 tests in 10 files, ~2 s.** FSRS scheduling (`test/shared/srs`), answer checking
-  (`test/shared/answers`), the offline outbox (`test/client/outbox`), saving reviews and the Train
-  queue (`test/worker/reviews`), auth and user isolation (`auth`), migrations (`migrations`), one
+- **Vitest: 57 tests in 11 files, ~3 s.** FSRS scheduling (`test/shared/srs`), answer checking
+  (`test/shared/answers`), the offline outbox (`test/client/outbox`), saving reviews, the daily goal and the Train
+  queue (`test/worker/reviews`), local days and streaks (`test/shared/day`), auth and user isolation (`auth`), migrations (`migrations`), one
   import happy path (`import`), the language switch (`language`), dictionary integrity (`dictionary`).
 - **Playwright: 2 specs, ~20 s** (mobile viewport): `study` (answer a card → saved on the server
   → still saved after a reload, plus one axe check) and `offline` (grades made offline sync once).

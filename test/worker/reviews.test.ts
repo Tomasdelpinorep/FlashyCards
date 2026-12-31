@@ -3,8 +3,8 @@
  * queue (GET /api/decks/:id/review). If these break, users lose or duplicate progress, or study
  * the wrong cards. Assertions check the database rows, not just the responses.
  */
-import { describe, expect, it } from 'vitest'
-import type { CardResponse, DeckStats, MeResponse, ReviewInput, ReviewQueueResponse, ReviewResponse } from '../../src/shared/schemas'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { CardResponse, DeckStats, MeResponse, ProgressResponse, ReviewInput, ReviewQueueResponse, ReviewResponse } from '../../src/shared/schemas'
 import { CardState, LEARN_AHEAD_MS, loadSrs, type SrsFields } from '../../src/shared/srs'
 import { clampReviewedAt, submitReview } from '../../src/worker/db/reviews'
 import { setup } from '../helpers/app'
@@ -259,6 +259,113 @@ describe('POST /api/reviews', () => {
     expect((await patch({ status: 'ready' })).card.status).toBe('ready')
     expect(srsOf(ctx, ids.Hund!)).toEqual(progress)
     expect(logCount(ctx)).toBe(1)
+  })
+})
+
+describe('daily goal and streak', () => {
+  // 12:00 in Madrid on 10 June (UTC+2).
+  const NOON = Date.parse('2026-06-10T10:00:00Z')
+  const TEN = 'Hund\nKatze\nHaus\nWasser\ngehen\nessen\ngroß\nTisch\nBuch\nBaum'
+  beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: NOON }))
+  afterEach(() => void vi.useRealTimers())
+
+  const patchMe = async (ctx: Ctx, body: unknown) => expect((await ctx.as(ALICE, '/api/me', { method: 'PATCH', body })).status).toBe(200)
+  const setTimezone = (ctx: Ctx) => patchMe(ctx, { timezone: 'Europe/Madrid' })
+  const setGoal = (ctx: Ctx, dailyGoal: number) => patchMe(ctx, { settings: { dailyGoal } })
+  const days = (ctx: Ctx) =>
+    (ctx.sqlite.prepare('SELECT day, words, goal, met FROM daily_activity ORDER BY day').all() as { day: string; words: number; goal: number; met: number }[]).map(
+      (r) => [r.day, r.words, r.goal, r.met],
+    )
+  const progress = async (ctx: Ctx) => (await (await ctx.as(ALICE, '/api/progress')).json()) as ProgressResponse
+  const save = async (ctx: Ctx, id: string, over: Partial<ReviewInput> = {}) => {
+    const body = review(id, over)
+    const res = await post(ctx, body)
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ applied: true })
+    return body
+  }
+
+  it('reviews are always saved, with or without a timezone; the first timezone counts today, never an earlier day', async () => {
+    const ctx = setup()
+    const { ids } = await readyDeck(ctx, TEN)
+    await save(ctx, ids.Hund!, { reviewedAt: NOON - DAY })
+    await save(ctx, ids.Katze!)
+    expect(days(ctx)).toEqual([])
+    expect(await progress(ctx)).toEqual({ today: { day: '2026-06-10', words: 0, goal: 10, met: false }, streak: 0, best: 0 })
+
+    expect((await ctx.as(ALICE, '/api/me', { method: 'PATCH', body: { timezone: 'Mars/Base' } })).status).toBe(400)
+    await setTimezone(ctx)
+    expect(days(ctx)).toEqual([['2026-06-10', 1, 10, 0]])
+    // A late review from before the start is saved, but makes no day.
+    await save(ctx, ids.Haus!, { reviewedAt: NOON - DAY })
+    expect(days(ctx)).toEqual([['2026-06-10', 1, 10, 0]])
+    // A timezone the server can't read any more costs the count, never the review.
+    ctx.sqlite.prepare("UPDATE users SET timezone = 'Mars/Base'").run()
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    await save(ctx, ids.Wasser!)
+    log.mockRestore()
+    expect(logCount(ctx)).toBe(4)
+  })
+
+  it('a day counts different words, once each, and is kept when their deck is deleted', async () => {
+    const ctx = setup()
+    const { deck, ids } = await readyDeck(ctx, TEN)
+    await setTimezone(ctx)
+    await setGoal(ctx, 5)
+    const first = await save(ctx, ids.Hund!, { rating: 1 })
+    expect((await post(ctx, first)).status).toBe(200) // the outbox sends it again
+    await save(ctx, ids.Hund!) // the same word again
+    // 00:30 in Madrid is still yesterday in UTC.
+    await save(ctx, ids.Katze!, { reviewedAt: Date.parse('2026-06-09T22:30:00Z') })
+    expect(days(ctx)).toEqual([['2026-06-10', 2, 5, 0]])
+    for (const w of ['Haus', 'Wasser', 'gehen']) await save(ctx, ids[w]!)
+    expect(days(ctx)).toEqual([['2026-06-10', 5, 5, 1]])
+    expect((await ctx.as(ALICE, `/api/decks/${deck}`, { method: 'DELETE' })).status).toBe(200)
+    await setGoal(ctx, 20)
+    expect(days(ctx)).toEqual([['2026-06-10', 5, 5, 1]])
+    expect(await progress(ctx)).toEqual({ today: { day: '2026-06-10', words: 5, goal: 5, met: true }, streak: 1, best: 1 })
+  })
+
+  it("changing the goal re-judges today until it is met, never a past day; a late review repairs a day by that day's goal", async () => {
+    const ctx = setup()
+    const { ids } = await readyDeck(ctx, TEN)
+    const words = Object.values(ids)
+    await setTimezone(ctx)
+    for (const id of words.slice(0, 5)) await save(ctx, id)
+    expect(days(ctx)).toEqual([['2026-06-10', 5, 10, 0]])
+    await setGoal(ctx, 8)
+    expect(days(ctx)).toEqual([['2026-06-10', 5, 8, 0]])
+    await setGoal(ctx, 5) // lowered to what is done: met at once
+    await setGoal(ctx, 9) // raised after that: stays met
+    expect(days(ctx)).toEqual([['2026-06-10', 5, 5, 1]])
+
+    // 11 June: 8 of 9 words. 12 June: the goal drops to 6 and is met; the 11th stays missed.
+    vi.setSystemTime(NOON + DAY)
+    for (const id of words.slice(0, 8)) await save(ctx, id)
+    expect(await progress(ctx)).toMatchObject({ today: { words: 8, goal: 9, met: false }, streak: 1 })
+    vi.setSystemTime(NOON + 2 * DAY)
+    await setGoal(ctx, 6)
+    for (const id of words.slice(0, 6)) await save(ctx, id)
+    expect(days(ctx).slice(1)).toEqual([['2026-06-11', 8, 9, 0], ['2026-06-12', 6, 6, 1]])
+    expect(await progress(ctx)).toMatchObject({ streak: 1, best: 1 })
+
+    // The ninth word of the 11th was answered offline and arrives now.
+    await save(ctx, words[8]!, { reviewedAt: NOON + DAY })
+    expect(days(ctx).slice(1)).toEqual([['2026-06-11', 9, 9, 1], ['2026-06-12', 6, 6, 1]])
+    expect(await progress(ctx)).toMatchObject({ streak: 3, best: 3 })
+  })
+
+  it('with fewer ready words than the goal, all of them are enough', async () => {
+    const ctx = setup()
+    const { ids } = await readyDeck(ctx, 'Hund\nKatze\nHaus')
+    await setTimezone(ctx)
+    await save(ctx, ids.Hund!)
+    await save(ctx, ids.Katze!)
+    expect(await progress(ctx)).toMatchObject({ today: { words: 2, goal: 3, met: false }, streak: 0 })
+    // Suspending the last one leaves nothing to do: met, and stored as met.
+    ctx.sqlite.prepare("UPDATE cards SET status = 'suspended' WHERE id = ?").run(ids.Haus)
+    expect(await progress(ctx)).toMatchObject({ today: { words: 2, goal: 2, met: true }, streak: 1 })
+    expect(days(ctx)).toEqual([['2026-06-10', 2, 2, 1]])
   })
 })
 

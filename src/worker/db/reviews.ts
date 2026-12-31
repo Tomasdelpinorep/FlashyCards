@@ -16,11 +16,15 @@
  * - A different id raced us on the same card: our CAS fails and no log row exists, so we
  *   recompute from the fresh state (up to MAX_ATTEMPTS times; then 503 so the outbox retries).
  *
- * Statements per call: 1 read + 1 batch of 2 (+3 per CAS retry). Plus auth.
+ * The batch's last statement recounts the user's day for the daily goal (db/progress.ts); it is left
+ * out while the user has no timezone.
+ *
+ * Statements per call: 1 read + 1 batch of 3 (+4 per CAS retry). Plus auth.
  */
 import { REVIEW_MAX_AGE_MS, type CardStatus, type ReviewInput, type ReviewResponse } from '../../shared/schemas'
 import type { Srs, SrsFields } from '../../shared/srs'
 import { srsFields } from './cards'
+import { dayStatement, type ProgressUser } from './progress'
 
 const MAX_ATTEMPTS = 3
 
@@ -42,6 +46,8 @@ export async function submitReview(
   userId: string,
   input: ReviewInput,
   srs: Srs,
+  /** For the daily goal; null: only the review is saved. */
+  progress: ProgressUser | null = null,
   now = Date.now(),
 ): Promise<ReviewResult> {
   const clamped = clampReviewedAt(input.reviewedAt, now)
@@ -73,6 +79,8 @@ export async function submitReview(
     // Never before the previous review (a late outbox post after a newer one from another device).
     const reviewedAt = Math.max(clamped, before.last_review ?? 0)
     const { after } = srs.review(row.id, before, input.rating, reviewedAt)
+
+    const day = progress && dayStatement(db, progress, reviewedAt, now)
 
     const [, updated] = await db.batch([
       db
@@ -125,6 +133,7 @@ export async function submitReview(
           before.last_review,
           reviewedAt,
         ),
+      ...(day ? [day] : []),
     ])
     const card = (updated?.results as (SrsFields & { id: string; status: CardStatus })[] | undefined)?.[0]
     if (card) return { ok: true, response: { card: { id: card.id, status: card.status, srs: srsFields(card) }, applied: true } }

@@ -8,6 +8,7 @@ import { cardRoutes } from './routes/cards'
 import { deckRoutes } from './routes/decks'
 import { languageRoutes } from './routes/languages'
 import { meRoutes } from './routes/me'
+import { progressRoutes } from './routes/progress'
 import { reviewRoutes } from './routes/reviews'
 import { loadSrs, type SrsConfig } from '../shared/srs'
 
@@ -41,5 +42,6 @@ export function createApp(options: AppOptions = {}) {
       .route('/decks', deckRoutes)
       .route('/cards', cardRoutes)
       .route('/reviews', reviewRoutes)
+      .route('/progress', progressRoutes)
   )
 }

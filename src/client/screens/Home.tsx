@@ -2,6 +2,7 @@ import { Link } from 'react-router'
 import { GenerationBanner } from '../components/GenerationBanner'
 import { Logo } from '../components/Logo'
 import { NoDecks } from '../components/NoDecks'
+import { TodayCard } from '../components/TodayCard'
 import { btnPrimary, btnSecondary, card, ErrorText, muted, Screen } from '../components/ui'
 import { useCurrentDeck } from '../lib/deck'
 import { useDeckStats, useMe } from '../lib/queries'
@@ -31,8 +32,7 @@ const M = messages(
     ...STRENGTH_COPY.en,
     train: (due: string) => `Train · ${due} due`,
     plusNew: (n: number) => ` + ${n} new`,
-    reviewedToday: (n: number) => `${n} reviewed today`,
-    dueLater: (n: number) => ` · ${n} more due later today`,
+    dueLater: (n: number) => `${n} more due later today`,
     howTo: 'How to use the app',
     learnNew: (n: number) => `Learn new · ${n}`,
   },
@@ -54,8 +54,7 @@ const M = messages(
     ...STRENGTH_COPY.es,
     train: (due) => `Repasar · ${due} pendientes`,
     plusNew: (n) => ` + ${n} ${n === 1 ? 'nueva' : 'nuevas'}`,
-    reviewedToday: (n) => (n === 1 ? '1 repasada hoy' : `${n} repasadas hoy`),
-    dueLater: (n) => ` · ${n} más pendientes hoy más tarde`,
+    dueLater: (n) => `${n} más ${n === 1 ? 'pendiente' : 'pendientes'} hoy más tarde`,
     howTo: 'Cómo se usa la app',
     learnNew: (n) => `Aprender nuevas · ${n}`,
   },
@@ -108,6 +107,7 @@ export function Home() {
         </p>
       )}
 
+      <TodayCard noWords={s?.ready === 0} />
       {s && s.total === 0 ? (
         <section className={`${card} flex flex-col gap-3`} data-testid="empty-deck">
           <h2 className="text-lg font-semibold">{t.emptyTitle}</h2>
@@ -126,7 +126,7 @@ export function Home() {
               {t.noneReady} {s.pending > 0 ? t.beingLookedUp : t.addMeanings}
             </p>
           )}
-          <DeckProgress stats={s} loading={stats.isPending} />
+          <DeckProgress stats={s} loading={stats.isPending} compact={decks.length > 1} />
 
           <Link to="/train" className={btnPrimary}>
             {t.train(String(s?.dueNow ?? '–'))}
@@ -134,12 +134,7 @@ export function Home() {
             {s && s.new > 0 && s.dueNow < (me.data?.user.settings.trainSessionSize ?? DEFAULT_USER_SETTINGS.trainSessionSize) &&
               t.plusNew(Math.min(s.new, (me.data?.user.settings.trainSessionSize ?? DEFAULT_USER_SETTINGS.trainSessionSize) - s.dueNow))}
           </Link>
-          {s && (s.reviewedToday > 0 || s.dueToday > s.dueNow) && (
-            <p className={`${muted} text-center`}>
-              {t.reviewedToday(s.reviewedToday)}
-              {s.dueToday > s.dueNow ? t.dueLater(s.dueToday - s.dueNow) : ''}
-            </p>
-          )}
+          {s && s.dueToday > s.dueNow && <p className={`${muted} text-center`}>{t.dueLater(s.dueToday - s.dueNow)}</p>}
           <LearnNewLink readyNew={s?.new} />
           <Link to="/add" className={btnSecondary}>
             {t.addWords}
@@ -209,14 +204,18 @@ export function groupCounts(s: DeckStats): Record<Strength, number> {
   return { new: s.unstudied, weak: s.weak, practice: s.practice, strong: s.strong, mastered: s.mastered }
 }
 
-/** "Your deck": the word count, a colour bar and one row per study group (DECISIONS.md "Home deck card"). */
-function DeckProgress({ stats: s, loading }: { stats: DeckStats | undefined; loading: boolean }) {
+/**
+ * "Your deck": the word count, a colour bar and one row per study group (DECISIONS.md "Home deck card").
+ * Its spacing is tight so Train shows without scrolling on a 360x640 screen; `compact` (the deck menu
+ * takes a line too) also drops the group hints on screens that short.
+ */
+function DeckProgress({ stats: s, loading, compact }: { stats: DeckStats | undefined; loading: boolean; compact: boolean }) {
   const t = useT(M)
   const counts = s ? groupCounts(s) : null
   const sum = counts ? Object.values(counts).reduce((a, b) => a + b, 0) : 0
   const order = STRENGTH_ORDER
   return (
-    <section className={`${card} flex flex-col gap-3`} aria-label={t.stats} aria-busy={loading} data-testid="deck-progress">
+    <section className={`${card} flex flex-col gap-2`} aria-label={t.stats} aria-busy={loading} data-testid="deck-progress">
       <div className="flex items-baseline justify-between">
         <h2 className="font-semibold">{t.stats}</h2>
         <span className="text-2xl font-semibold tabular-nums">{s ? <WordCount n={s.total} /> : '–'}</span>
@@ -230,13 +229,13 @@ function DeckProgress({ stats: s, loading }: { stats: DeckStats | undefined; loa
             ) : null,
           )}
       </div>
-      <ul className="flex flex-col gap-2">
+      <ul className="flex flex-col gap-1">
         {order.map((g) => (
           <li key={g} className="flex items-center gap-3">
             <span className={`size-3 shrink-0 rounded-full ${STRENGTH_COLOR[g]}`} aria-hidden="true" />
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="text-sm font-medium">{t[g]}</span>
-              <span className={`${muted} text-xs`}>{t[`${g}Hint`]}</span>
+              <span className={`${muted} text-xs ${compact ? '[@media(max-height:700px)]:hidden' : ''}`}>{t[`${g}Hint`]}</span>
             </span>
             <span className="text-lg font-semibold tabular-nums">
               <CountUp value={counts?.[g]} />
