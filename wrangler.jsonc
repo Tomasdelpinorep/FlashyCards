@@ -37,6 +37,6 @@
     "AI_GLOBAL_DAILY_LIMIT": "2000",
     // Push notifications: the public key printed by `npm run vapid:generate`. Empty = not set up.
     // Its private key is a secret: docs/decisions/notifications.md has the steps.
-    "VAPID_PUBLIC_KEY": ""
+    "VAPID_PUBLIC_KEY": "BGHrpjaJnGBs132RQBcl2uh4it5990T8-MLH50AfR_naxNxInzoO8FIRuzSEhD8q_odhTnyA9LkJ2JD-ZVV2NfA"
   }
 }
