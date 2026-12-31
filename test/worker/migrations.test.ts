@@ -9,7 +9,8 @@ import { createTestD1 } from '../helpers/d1'
 
 /** Columns the code reads and writes. A new column is fine; a missing one is not. */
 const EXPECTED: Record<string, string[]> = {
-  users: ['id', 'email', 'display_name', 'settings_json', 'created_at'],
+  users: ['id', 'email', 'display_name', 'settings_json', 'created_at', 'timezone', 'streak_start_day'],
+  daily_activity: ['user_id', 'day', 'words', 'goal', 'met'],
   decks: ['id', 'user_id', 'name', 'source_lang', 'target_lang', 'settings_json', 'created_at'],
   cards: [
     'id', 'deck_id', 'entry_id', 'input_term', 'input_hint', 'term_key', 'input_lang', 'input_side', 'hint_key', 'lemma_key',
@@ -58,6 +59,9 @@ describe('migrations', () => {
         stability_after, difficulty_after, scheduled_days, reviewed_at, duration_ms) VALUES ('r1', 'c1', 'u1', 3, 'target-source', 0, 0, 1, 1, 0, 0, 0)`)
     log.run()
     expect(() => log.run()).toThrow(/UNIQUE|PRIMARY/)
+    // One row per user and day (saving a review updates it in place).
+    sqlite.exec("INSERT INTO daily_activity (user_id, day, words, goal) VALUES ('u1', '2026-06-10', 1, 10)")
+    expect(() => sqlite.exec("INSERT INTO daily_activity (user_id, day, words, goal) VALUES ('u1', '2026-06-10', 2, 10)")).toThrow(/UNIQUE|PRIMARY/)
     // Deleting a deck removes its cards and glosses (no orphans left behind).
     sqlite.exec(`INSERT INTO card_glosses (deck_id, gloss_key, card_id) VALUES ('d1', 'dog', 'c1');
                  DELETE FROM review_logs; DELETE FROM decks WHERE id = 'd1';`)

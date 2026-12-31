@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { CreateDeckForm } from '../components/CreateDeckForm'
-import { AUTO_TIME_LIMITS, LEARN_EXTRA_MAX, TRAIN_SESSION_LIMITS, type AutoTimeKey, type DeckDTO, type UserSettings } from '../../shared/schemas'
+import { AUTO_TIME_LIMITS, DAILY_GOAL_LIMITS, LEARN_EXTRA_MAX, TRAIN_SESSION_LIMITS, type AutoTimeKey, type DeckDTO, type UserSettings } from '../../shared/schemas'
 import { btnPrimary, btnSecondary, btnSmall, card, Disclosure, ErrorText, input, muted, Screen } from '../components/ui'
 import { useCurrentDeck } from '../lib/deck'
 import { THEMES, useTheme } from '../lib/theme'
@@ -40,6 +40,9 @@ const M = messages(
     sessionSize: 'Cards per Train session',
     sessionSizeHelp: (min: number, max: number) =>
       `Due words come first; any room left is filled with new words you haven't learned yet (${min}–${max}).`,
+    dailyGoal: 'Daily goal',
+    dailyGoalHelp: (min: number, max: number) =>
+      `Different words to study each day, in Learn or Train, to keep your streak (${min}–${max}). If you change it after reaching today’s goal, the new one starts tomorrow.`,
     autoTitle: 'Auto mode',
     autoHelp: 'Timings for Auto (the switch at the top of Train), in seconds.',
     autoRevealMs: 'Show the answer after',
@@ -91,6 +94,9 @@ const M = messages(
     sessionSize: 'Tarjetas por sesión de Repasar',
     sessionSizeHelp: (min, max) =>
       `Primero van las palabras pendientes; el espacio que quede se llena con palabras nuevas que aún no has aprendido (${min}–${max}).`,
+    dailyGoal: 'Objetivo diario',
+    dailyGoalHelp: (min, max) =>
+      `Palabras distintas que estudiar cada día, en Aprender o en Repasar, para mantener tu racha (${min}–${max}). Si lo cambias después de cumplir el de hoy, el nuevo empieza mañana.`,
     autoTitle: 'Modo Auto',
     autoHelp: 'Tiempos de Auto (el interruptor de arriba en Repasar), en segundos.',
     autoRevealMs: 'Mostrar la respuesta tras',
@@ -133,7 +139,9 @@ export function Settings() {
       {/* Most used first (docs/DECISIONS.md "Settings order"); the technical Auto mode timings fold away. */}
       {me.data && <StudyToggles settings={me.data.user.settings} />}
 
-      {me.data && <SessionSizeForm settings={me.data.user.settings} />}
+      {me.data && <NumberSettingForm settings={me.data.user.settings} name="dailyGoal" label={t.dailyGoal} help={t.dailyGoalHelp} limits={DAILY_GOAL_LIMITS} />}
+
+      {me.data && <NumberSettingForm settings={me.data.user.settings} name="trainSessionSize" label={t.sessionSize} help={t.sessionSizeHelp} limits={TRAIN_SESSION_LIMITS} />}
 
       <ThemePicker />
 
@@ -372,26 +380,37 @@ function ImportToTrainSwitch({ deck }: { deck: DeckDTO }) {
   )
 }
 
-/** How many cards one Train session holds (user setting). */
-function SessionSizeForm({ settings }: { settings: UserSettings }) {
+/** One whole-number user setting (daily goal, cards per Train session) with its own Save button. */
+function NumberSettingForm({
+  settings,
+  name,
+  label,
+  help,
+  limits: { min, max },
+}: {
+  settings: UserSettings
+  name: 'dailyGoal' | 'trainSessionSize'
+  label: string
+  help: (min: number, max: number) => string
+  limits: { min: number; max: number }
+}) {
   const t = useT(M)
   const update = useUpdateMe()
-  const [value, setValue] = useState(String(settings.trainSessionSize))
+  const [value, setValue] = useState(String(settings[name]))
   const n = Number(value)
-  const { min, max } = TRAIN_SESSION_LIMITS
   const valid = value.trim() !== '' && Number.isInteger(n) && n >= min && n <= max
-  const changed = valid && n !== settings.trainSessionSize
+  const changed = valid && n !== settings[name]
   return (
     <section className={card}>
       <form
         className="flex flex-col gap-2"
         onSubmit={(e) => {
           e.preventDefault()
-          if (changed) update.mutate({ settings: { trainSessionSize: n } })
+          if (changed) update.mutate({ settings: { [name]: n } })
         }}
       >
         <label className="flex flex-col gap-1">
-          <span className="font-semibold">{t.sessionSize}</span>
+          <span className="font-semibold">{label}</span>
           <input
             className={input}
             type="number"
@@ -400,11 +419,11 @@ function SessionSizeForm({ settings }: { settings: UserSettings }) {
             max={max}
             value={value}
             onChange={(e) => setValue(e.target.value)}
-            aria-describedby="session-size-help"
+            aria-describedby={`${name}-help`}
           />
         </label>
-        <p id="session-size-help" className={muted}>
-          {t.sessionSizeHelp(min, max)}
+        <p id={`${name}-help`} className={muted}>
+          {help(min, max)}
         </p>
         <button type="submit" className={btnSmall} disabled={!changed || update.isPending}>
           {update.isPending ? t.saving : update.isSuccess && !changed ? t.saved : t.save}

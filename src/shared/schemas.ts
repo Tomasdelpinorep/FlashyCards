@@ -1,5 +1,6 @@
 /** Zod schemas and DTO types shared by the Worker and the client. */
 import { z } from 'zod'
+import { isTimezone } from './day'
 import type { CardContent } from './display'
 import { DEFAULT_UI_LANGUAGE, LANGUAGE_CODES, UI_LANGUAGES } from './languages'
 import type { SrsFields } from './srs'
@@ -14,6 +15,9 @@ export type StudyDirection = z.infer<typeof StudyDirectionSchema>
 
 /** Cards in one Train session (user setting `trainSessionSize`, GET /review `limit`). */
 export const TRAIN_SESSION_LIMITS = { min: 5, max: 200 } as const
+
+/** Different words to study per day to keep the streak (user setting `dailyGoal`). */
+export const DAILY_GOAL_LIMITS = { min: 5, max: 100 } as const
 
 /** Auto mode timings (Train), in ms; each with its allowed range (Settings, "Auto mode"). */
 export const AUTO_TIME_LIMITS = {
@@ -42,6 +46,8 @@ export const UserSettingsSchema = z.object({
   autoAfterSpeechMs: autoMs('autoAfterSpeechMs'),
   /** Cards in one Train session (due reviews first, then new words). */
   trainSessionSize: z.number().int().min(TRAIN_SESSION_LIMITS.min).max(TRAIN_SESSION_LIMITS.max),
+  /** Different words to study per day, over all decks (docs/DECISIONS.md "Daily goal and streak"). */
+  dailyGoal: z.number().int().min(DAILY_GOAL_LIMITS.min).max(DAILY_GOAL_LIMITS.max),
 })
 export type UserSettings = z.infer<typeof UserSettingsSchema>
 
@@ -56,6 +62,7 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
   autoAdvanceMs: 1_000,
   autoAfterSpeechMs: 500,
   trainSessionSize: 50,
+  dailyGoal: 10,
 }
 
 // ---------- deck settings ----------
@@ -116,6 +123,8 @@ export const UpdateMeSchema = z
   .object({
     displayName: z.string().trim().max(60).nullable().optional(),
     settings: UserSettingsSchema.partial().strict().optional(),
+    /** The browser's IANA timezone; it decides where the user's days start and end. */
+    timezone: z.string().max(64).refine(isTimezone, { message: 'Unknown timezone' }).optional(),
   })
   .strict()
 export type UpdateMeInput = z.infer<typeof UpdateMeSchema>
@@ -270,6 +279,8 @@ export type UserDTO = {
   email: string
   displayName: string | null
   settings: UserSettings
+  /** IANA name; null until the client has sent it. */
+  timezone: string | null
   createdAt: number
 }
 
@@ -283,6 +294,14 @@ export type DeckDTO = {
 }
 
 export type MeResponse = { user: UserDTO; decks: DeckDTO[] }
+
+/** GET /progress. `streak`: met days in a row up to today, or yesterday while today is not met. */
+export type ProgressResponse = {
+  /** `words`: different cards reviewed on `day` (YYYY-MM-DD, the user's local day), over all decks. */
+  today: { day: string; words: number; goal: number; met: boolean }
+  streak: number
+  best: number
+}
 
 export type CardRef = { id: string; display: string }
 

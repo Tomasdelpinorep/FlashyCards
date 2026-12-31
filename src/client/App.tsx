@@ -6,6 +6,7 @@ import { GenerationProvider } from './lib/generation'
 import { getOutbox } from './lib/outbox'
 import { messages, useDocumentLang, useT } from './lib/i18n'
 import { useMe } from './lib/queries'
+import { useProgressRefresh, useTimezoneSync } from './lib/timezone'
 import { useEffect } from 'react'
 import { About } from './screens/About'
 import { AddWords } from './screens/AddWords'
@@ -23,6 +24,8 @@ export default function App() {
   const me = useMe()
   const t = useT(M)
   useDocumentLang()
+  useTimezoneSync()
+  useProgressRefresh()
   // Drain reviews left in the outbox by an earlier visit (also retries on `online`).
   useEffect(() => void getOutbox(), [])
 

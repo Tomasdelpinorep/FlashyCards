@@ -63,7 +63,11 @@ export function GenerationProvider({ children }: { children: ReactNode }) {
             limitResetsAt: r.limitResetsAt ?? null,
             duplicates: [...s.duplicates, ...r.duplicates],
           }))
-          if (r.processed > 0 || r.remaining === 0) void qc.invalidateQueries({ queryKey: keys.deck(deckId) })
+          if (r.processed > 0 || r.remaining === 0) {
+            void qc.invalidateQueries({ queryKey: keys.deck(deckId) })
+            // In a small deck the daily goal is the number of ready words.
+            void qc.invalidateQueries({ queryKey: keys.progress })
+          }
           if (r.remaining === 0 || r.rateLimited) break
           idle = r.processed > 0 ? 0 : idle + 1
           if (idle >= MAX_IDLE_ROUNDS) break
