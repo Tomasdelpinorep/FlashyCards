@@ -15,3 +15,8 @@ AI_PROVIDER=fake
 
 # Only needed when AI_PROVIDER=anthropic.
 ANTHROPIC_API_KEY=
+
+# Push notifications (optional): empty = Settings says they are not set up. For local tests make a
+# separate pair with `npm run vapid:generate`; never copy the production private key here.
+VAPID_PUBLIC_KEY=
+VAPID_PRIVATE_KEY=

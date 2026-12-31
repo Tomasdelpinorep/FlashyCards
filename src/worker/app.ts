@@ -11,6 +11,7 @@ import { languageRoutes } from './routes/languages'
 import { leaderboardRoutes } from './routes/leaderboard'
 import { meRoutes } from './routes/me'
 import { progressRoutes } from './routes/progress'
+import { pushRoutes } from './routes/push'
 import { reviewRoutes } from './routes/reviews'
 import { loadSrs, type SrsConfig } from '../shared/srs'
 
@@ -47,5 +48,6 @@ export function createApp(options: AppOptions = {}) {
       .route('/progress', progressRoutes)
       .route('/leaderboard', leaderboardRoutes)
       .route('/avatars', avatarRoutes)
+      .route('/push', pushRoutes)
   )
 }

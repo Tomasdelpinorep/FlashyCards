@@ -37,6 +37,9 @@ short section to the right file and its title here.
 ## [Leaderboard, names, pictures](decisions/leaderboard.md)
 - Leaderboard, names, pictures (2026-12)
 
+## [Notifications, service worker, VAPID keys](decisions/notifications.md)
+- Push notifications: opt-in and test (2026-12)
+
 ## [Themes, languages, Home, logo, animations, phone layout](decisions/design.md)
 - Themes
 - App language (English / Español)

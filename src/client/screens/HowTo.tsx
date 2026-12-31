@@ -312,6 +312,24 @@ function HowToEn() {
         </ul>
       </Section>
 
+      <Section title="Notifications">
+        <p>
+          <B>Settings → Notifications</B>: tap <B>Turn on notifications</B> and allow them when your device asks. Then{' '}
+          <B>Send test</B> shows whether they arrive. For now that is all they do: there are no reminders yet.
+        </p>
+        <ul className="list-disc space-y-1 pl-5">
+          <li>Each device has its own switch: turn them on wherever you want them.</li>
+          <li>
+            <B>iPhone and iPad</B>: you need iOS 16.4 or later, and the app on your home screen (see “Add it to your home screen”
+            below). They don't work in a browser tab.
+          </li>
+          <li>
+            Nothing arrives? Check that your device isn't in Do Not Disturb or a focus mode. If you blocked notifications, Settings
+            tells you how to allow them again.
+          </li>
+        </ul>
+      </Section>
+
       <Section title="Language">
         <p>
           <B>Settings → Language</B>: choose <B>English</B> or <B>Español</B>. The app language is also the language you learn
@@ -638,6 +656,24 @@ function HowToEs() {
           <li>
             <B>Instalar la app</B>: pone FlashyCards en tu pantalla de inicio y se abre en su propia ventana. El botón solo aparece
             cuando tu navegador puede instalarla (Chrome, Edge); en iPhone usa Compartir → Añadir a pantalla de inicio en Safari.
+          </li>
+        </ul>
+      </Section>
+
+      <Section title="Notificaciones">
+        <p>
+          <B>Ajustes → Notificaciones</B>: toca <B>Activar notificaciones</B> y permítelas cuando tu dispositivo te pregunte. Después,{' '}
+          <B>Enviar prueba</B> te muestra si llegan. De momento solo sirven para eso: todavía no hay recordatorios.
+        </p>
+        <ul className="list-disc space-y-1 pl-5">
+          <li>Cada dispositivo va por separado: actívalas en todos los que quieras.</li>
+          <li>
+            <B>iPhone y iPad</B>: necesitas iOS 16.4 o posterior y la app en tu pantalla de inicio (mira “Añádela a tu pantalla de
+            inicio” más abajo). No funcionan en una pestaña del navegador.
+          </li>
+          <li>
+            ¿No llega nada? Comprueba que tu dispositivo no esté en No molestar o en un modo de concentración. Si bloqueaste las
+            notificaciones, en Ajustes te explicamos cómo volver a permitirlas.
           </li>
         </ul>
       </Section>
