@@ -5,6 +5,7 @@ import { DeckProvider } from './lib/deck'
 import { GenerationProvider } from './lib/generation'
 import { getOutbox } from './lib/outbox'
 import { messages, useDocumentLang, useT } from './lib/i18n'
+import { usePushLanguage } from './lib/push'
 import { useMe } from './lib/queries'
 import { useProgressRefresh, useTimezoneSync } from './lib/timezone'
 import { useEffect } from 'react'
@@ -30,6 +31,7 @@ export default function App() {
   useDocumentLang()
   useTimezoneSync()
   useProgressRefresh()
+  usePushLanguage()
   // Drain reviews left in the outbox by an earlier visit (also retries on `online`).
   useEffect(() => void getOutbox(), [])
 

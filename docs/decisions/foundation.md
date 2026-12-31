@@ -83,8 +83,9 @@
 
 ## M8+M9 (lean): edit/suspend, About, Settings toggles, PWA, QA fixes, en→es check
 
-- **No service worker.** The app ships a manifest and icons only. A service worker could pin a stale
-  bundle after a deploy, or cache Cloudflare Access's login redirect as if it were the app. Offline
+- **No caching service worker.** It could pin a stale bundle after a deploy, or cache Cloudflare
+  Access's login redirect as if it were the app. Since 2026-12 there is one for push notifications only,
+  without fetch handler or cache (`notifications.md` "Push notifications: opt-in and test"). Offline
   grading already works without one: reviews wait in the localStorage outbox (`lib/outbox.ts`, e2e
   `offline.spec.ts`), and the page itself needs the network to load.
 - **Manifest behind Access:** `<link rel="manifest" crossorigin="use-credentials">`. Without it the

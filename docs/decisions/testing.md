@@ -68,6 +68,8 @@ What is tested, and why:
   written in the review's batch, so a bug there would block saving reviews; and lost streaks hurt.
 - **Leaderboard** (`test/shared/score.test.ts`, `test/worker/leaderboard.test.ts`): the points rule, and that the
   one read across users shows no email, id or stranger; pictures are own-only, small and JPEG.
+- **Push** (`test/worker/push.test.ts`): devices are own-only, the server only calls real push services, the VAPID
+  signature verifies, dead subscriptions go, and missing keys don't break the app. `fetch` is mocked.
 - **Auth and isolation** (`test/worker/auth.test.ts`): Access tokens, the allowlist (fails closed),
   `DEV_AUTH_EMAIL` only on localhost, another user's deck is invisible. The repo is public.
 - **Migrations** (`test/worker/migrations.test.ts`): all apply to an empty D1; the columns and

@@ -34,6 +34,9 @@
     "AI_PROVIDER": "anthropic",
     "AI_MODEL": "claude-haiku-5-5",
     "AI_USER_DAILY_LIMIT": "200",
-    "AI_GLOBAL_DAILY_LIMIT": "2000"
+    "AI_GLOBAL_DAILY_LIMIT": "2000",
+    // Push notifications: the public key printed by `npm run vapid:generate`. Empty = not set up.
+    // Its private key is a secret: docs/decisions/notifications.md has the steps.
+    "VAPID_PUBLIC_KEY": ""
   }
 }

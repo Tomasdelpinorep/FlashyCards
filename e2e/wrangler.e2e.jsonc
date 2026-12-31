@@ -33,6 +33,8 @@
     // High enough that one run never hits them (the rate limit is covered by unit tests).
     "AI_USER_DAILY_LIMIT": "100000",
     "AI_GLOBAL_DAILY_LIMIT": "100000",
+    // Push is not set up in e2e: no keys, and nothing may contact a real push service.
+    "VAPID_PUBLIC_KEY": "",
     // Localhost-only dev bypass (src/worker/middleware/auth.ts). The e2e server binds 127.0.0.1.
     "DEV_AUTH_EMAIL": "e2e@example.com"
   }

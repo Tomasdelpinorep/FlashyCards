@@ -20,6 +20,10 @@ export type Bindings = {
   /** Local-only auth bypass; honoured only for localhost/127.0.0.1 hosts. Never set in production. */
   DEV_AUTH_EMAIL?: string
   ANTHROPIC_API_KEY?: string
+  /** Push notifications (services/push.ts). Either one missing or empty = "not set up"; the rest of the app works. */
+  VAPID_PUBLIC_KEY?: string
+  /** Secret (`wrangler secret put`), never a wrangler.jsonc var. */
+  VAPID_PRIVATE_KEY?: string
 }
 
 export type Variables = {

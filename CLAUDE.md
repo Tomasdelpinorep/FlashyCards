@@ -48,7 +48,7 @@ ts-fsrs scheduling, Zod, Vitest, Playwright (mobile viewport, axe accessibility 
 ```sh
 npm run dev               # local app on http://localhost:5173 (auth bypassed via .dev.vars)
 npm run typecheck
-npx vitest run            # ~61 essential unit + worker tests, ~2 s (see DECISIONS.md "Testing policy")
+npx vitest run            # ~67 essential unit + worker tests, ~2 s (see DECISIONS.md "Testing policy")
 npm run test:e2e          # 2 Playwright specs (study, offline), ~20 s; own server on 127.0.0.1:5180
 npm run build
 npm run db:migrate:local  # apply migrations to the local D1
