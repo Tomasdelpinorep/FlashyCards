@@ -15,8 +15,15 @@ export function useTimezoneSync(): void {
   }, [saved, device, me.dataUpdatedAt, mutate])
 }
 
-/** Refetches the daily goal whenever saved-up reviews reach the server, also long after they were made. */
+/** Refetches the daily goal and the leaderboard whenever saved-up reviews reach the server, also long after they were made. */
 export function useProgressRefresh(): void {
   const qc = useQueryClient()
-  useEffect(() => onReviewsSent(() => void qc.invalidateQueries({ queryKey: keys.progress })), [qc])
+  useEffect(
+    () =>
+      onReviewsSent(() => {
+        void qc.invalidateQueries({ queryKey: keys.progress })
+        void qc.invalidateQueries({ queryKey: keys.leaderboard })
+      }),
+    [qc],
+  )
 }

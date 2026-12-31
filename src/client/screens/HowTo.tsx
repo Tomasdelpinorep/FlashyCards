@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { MAX_IMPORT_ROWS } from '../../shared/parseImport'
+import { MISSED_DAY_POINTS } from '../../shared/score'
 import { GRADE_LABELS } from '../../shared/srs'
 import { LEARN_GROUP_SIZE } from '../lib/learnSession'
 import { messages, useT, useUiLang } from '../lib/i18n'
@@ -105,6 +106,27 @@ function HowToEn() {
             If you change the goal, it applies from today, or from tomorrow if you've already reached today's. Past days don't change.
           </li>
           <li>Answers given offline count for the day you gave them, once they're sent (within a week).</li>
+        </ul>
+      </Section>
+
+      <Section title="Leaderboard">
+        <p>
+          Tap the <B>Today</B> card on Home to see this month's points of everyone who uses the app.
+        </p>
+        <ul className="list-disc space-y-1 pl-5">
+          <li>Each different word you study in a day is 1 point.</li>
+          <li>
+            A day that ends without any word takes {MISSED_DAY_POINTS} points off. Your points never go below 0, and today only counts as
+            missed once it's over.
+          </li>
+          <li>Everyone starts again at 0 each month. Your all-time points, under the month's, never restart.</li>
+          <li>
+            The others see your name, picture, points and streak, and whether you've reached today's goal. They never see your email or
+            your words.
+          </li>
+          <li>
+            Change your name, or add a picture, under <B>Name and picture</B> in Settings.
+          </li>
         </ul>
       </Section>
 
@@ -273,6 +295,9 @@ function HowToEn() {
             <B>Daily goal</B>: how many different words to study each day to keep your streak.
           </li>
           <li>
+            <B>Name and picture</B>: what the others see of you on the leaderboard.
+          </li>
+          <li>
             <B>Theme</B>: the app's colours (System follows your device's light or dark mode, or pick Light, Dark, Sepia, Solarized
             Light, Nord or Dracula); saved on this device only.
           </li>
@@ -401,6 +426,27 @@ function HowToEs() {
             Si cambias el objetivo, vale desde hoy, o desde mañana si ya has cumplido el de hoy. Los días pasados no cambian.
           </li>
           <li>Las respuestas dadas sin conexión cuentan para el día en que las diste, cuando se envían (en menos de una semana).</li>
+        </ul>
+      </Section>
+
+      <Section title="Clasificación">
+        <p>
+          Toca la tarjeta <B>Hoy</B> en Inicio para ver los puntos de este mes de todas las personas que usan la app.
+        </p>
+        <ul className="list-disc space-y-1 pl-5">
+          <li>Cada palabra distinta que estudias en un día es 1 punto.</li>
+          <li>
+            Un día que termina sin ninguna palabra resta {MISSED_DAY_POINTS} puntos. Tus puntos nunca bajan de 0, y el día de hoy no cuenta
+            como perdido hasta que termina.
+          </li>
+          <li>Cada mes se vuelve a empezar desde 0. Tu total, debajo de los puntos del mes, nunca se reinicia.</li>
+          <li>
+            Los demás ven tu nombre, tu foto, tus puntos, tu racha y si has cumplido el objetivo de hoy. Nunca ven tu correo ni tus
+            palabras.
+          </li>
+          <li>
+            Cambia tu nombre, o añade una foto, en <B>Nombre y foto</B>, en Ajustes.
+          </li>
         </ul>
       </Section>
 
@@ -577,6 +623,9 @@ function HowToEs() {
           </li>
           <li>
             <B>Objetivo diario</B>: cuántas palabras distintas estudiar cada día para mantener tu racha.
+          </li>
+          <li>
+            <B>Nombre y foto</B>: lo que los demás ven de ti en la clasificación.
           </li>
           <li>
             <B>Tema</B>: los colores de la app (Sistema sigue el modo claro u oscuro de tu dispositivo, o elige Claro, Oscuro, Sepia,

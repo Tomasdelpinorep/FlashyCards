@@ -10,6 +10,7 @@ import { createTestD1 } from '../helpers/d1'
 /** Columns the code reads and writes. A new column is fine; a missing one is not. */
 const EXPECTED: Record<string, string[]> = {
   users: ['id', 'email', 'display_name', 'settings_json', 'created_at', 'timezone', 'streak_start_day'],
+  avatars: ['user_id', 'id', 'updated_at', 'data'],
   daily_activity: ['user_id', 'day', 'words', 'goal', 'met'],
   decks: ['id', 'user_id', 'name', 'source_lang', 'target_lang', 'settings_json', 'created_at'],
   cards: [

@@ -4,9 +4,11 @@ import type { SentenceGenerator } from './ai/generator'
 import type { AppEnv, Bindings } from './env'
 import { createAuthMiddleware, type AuthOptions } from './middleware/auth'
 import { notFound, onError } from './middleware/errors'
+import { avatarRoutes } from './routes/avatars'
 import { cardRoutes } from './routes/cards'
 import { deckRoutes } from './routes/decks'
 import { languageRoutes } from './routes/languages'
+import { leaderboardRoutes } from './routes/leaderboard'
 import { meRoutes } from './routes/me'
 import { progressRoutes } from './routes/progress'
 import { reviewRoutes } from './routes/reviews'
@@ -43,5 +45,7 @@ export function createApp(options: AppOptions = {}) {
       .route('/cards', cardRoutes)
       .route('/reviews', reviewRoutes)
       .route('/progress', progressRoutes)
+      .route('/leaderboard', leaderboardRoutes)
+      .route('/avatars', avatarRoutes)
   )
 }

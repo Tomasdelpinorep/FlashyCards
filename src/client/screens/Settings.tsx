@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { CreateDeckForm } from '../components/CreateDeckForm'
 import { AUTO_TIME_LIMITS, DAILY_GOAL_LIMITS, LEARN_EXTRA_MAX, TRAIN_SESSION_LIMITS, type AutoTimeKey, type DeckDTO, type UserSettings } from '../../shared/schemas'
+import { ProfileSettings } from '../components/ProfileSettings'
 import { btnPrimary, btnSecondary, btnSmall, card, Disclosure, ErrorText, input, muted, Screen } from '../components/ui'
 import { useCurrentDeck } from '../lib/deck'
 import { THEMES, useTheme } from '../lib/theme'
@@ -142,6 +143,8 @@ export function Settings() {
       {me.data && <NumberSettingForm settings={me.data.user.settings} name="dailyGoal" label={t.dailyGoal} help={t.dailyGoalHelp} limits={DAILY_GOAL_LIMITS} />}
 
       {me.data && <NumberSettingForm settings={me.data.user.settings} name="trainSessionSize" label={t.sessionSize} help={t.sessionSizeHelp} limits={TRAIN_SESSION_LIMITS} />}
+
+      {me.data && <ProfileSettings user={me.data.user} />}
 
       <ThemePicker />
 

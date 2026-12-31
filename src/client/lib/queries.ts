@@ -10,6 +10,7 @@ import type {
   GenerateResponse,
   ImportInput,
   ImportResponse,
+  LeaderboardResponse,
   LearnQueueResponse,
   MeResponse,
   ProgressResponse,
@@ -31,6 +32,7 @@ export const keys = {
   me: ['me'] as const,
   languages: ['languages'] as const,
   progress: ['progress'] as const,
+  leaderboard: ['leaderboard'] as const,
   stats: (deckId: string) => ['decks', deckId, 'stats'] as const,
   cards: (deckId: string, status?: string, q?: string) => ['decks', deckId, 'cards', status ?? 'all', q ?? ''] as const,
   deck: (deckId: string) => ['decks', deckId] as const,
@@ -99,6 +101,19 @@ export function useProgress() {
     queryFn: async () => {
       await getOutbox().flush().catch(() => undefined)
       return fetchProgress()
+    },
+  })
+}
+
+/** The leaderboard. Waits for the outbox like useProgress, and is not kept: an old ranking would look like today's. */
+export function useLeaderboard() {
+  return useQuery({
+    queryKey: keys.leaderboard,
+    staleTime: 0,
+    gcTime: 0,
+    queryFn: async () => {
+      await getOutbox().flush().catch(() => undefined)
+      return unwrap<LeaderboardResponse>(api.leaderboard.$get())
     },
   })
 }
@@ -248,6 +263,19 @@ export function useUpdateMe() {
       // A new app language converts the decks (meanings, examples): refetch everything else.
       if (body.settings?.uiLang) void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== keys.me[0] })
     },
+  })
+}
+
+/** Saves the user's picture (a small JPEG from lib/avatar.ts), or removes it with null. */
+export function useSaveAvatar() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (picture: Blob | null) =>
+      unwrap<{ avatarUrl: string | null }>(
+        picture ? fetch('/api/me/avatar', { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: picture }) : api.me.avatar.$delete(),
+      ),
+    onSuccess: ({ avatarUrl }) =>
+      qc.setQueryData<MeResponse>(keys.me, (me) => me && { ...me, user: { ...me.user, avatarUrl } }),
   })
 }
 

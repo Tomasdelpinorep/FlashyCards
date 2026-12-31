@@ -13,7 +13,9 @@ import { AddWords } from './screens/AddWords'
 import { CardDetail } from './screens/CardDetail'
 import { Home } from './screens/Home'
 import { HowTo } from './screens/HowTo'
+import { Leaderboard } from './screens/Leaderboard'
 import { Learn } from './screens/Learn'
+import { NameGate } from './screens/NameGate'
 import { Settings } from './screens/Settings'
 import { Train } from './screens/Train'
 import { Words } from './screens/Words'
@@ -23,6 +25,8 @@ const M = messages({ loading: 'Loading…', tryAgain: 'Try again' }, { loading: 
 export default function App() {
   const me = useMe()
   const t = useT(M)
+  // A name is mandatory (the leaderboard shows it): it is asked for in place of the app.
+  const nameless = me.isSuccess && !me.data.user.displayName
   useDocumentLang()
   useTimezoneSync()
   useProgressRefresh()
@@ -41,7 +45,8 @@ export default function App() {
             </button>
           </div>
         )}
-        {me.isSuccess && (
+        {nameless && <NameGate />}
+        {me.isSuccess && !nameless && (
           <DeckProvider decks={me.data.decks}>
             <GenerationProvider>
             <Routes>
@@ -54,13 +59,14 @@ export default function App() {
               <Route path="/how-to" element={<HowTo />} />
               <Route path="/train" element={<Train />} />
               <Route path="/learn" element={<Learn />} />
+              <Route path="/leaderboard" element={<Leaderboard />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
             </GenerationProvider>
           </DeckProvider>
         )}
       </main>
-      <TabBar />
+      {!nameless && <TabBar />}
     </div>
   )
 }

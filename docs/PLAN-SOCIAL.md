@@ -7,7 +7,7 @@ Verify file and migration names before use. Update the status table when a relea
 | # | Release | Status |
 |---|---|---|
 | 1 | Daily goal and streak | done, live since 2026-12-31 |
-| 2 | Leaderboard, names, pictures | open |
+| 2 | Leaderboard, names, pictures | built on branch `feature/leaderboard`, not live |
 | 3 | Push opt-in with a test button | open |
 | 4 | Daily reminder | open |
 | 5 | Out-of-words alert | open |
@@ -22,10 +22,9 @@ Verify file and migration names before use. Update the status table when a relea
 ## 2. Leaderboard
 Owner's decisions:
 - 1 point per distinct word practised in a day (`daily_activity.words`).
-- A finished day with 0 words costs a fixed 20 points (the number is the orchestrator's proposal; the
-  owner asked for "hefty" and fixed). Today is never penalised before it ends.
+- A finished day with 0 words costs a fixed 20 points (confirmed). Today is never penalised before it ends.
 - The score never drops below 0, applied day by day.
-- Restarts every month. Proposed, not confirmed: also show the all-time total.
+- Restarts every month. Also show the all-time total (confirmed).
 - A name is mandatory, any name the user likes. Never show or derive a name from an email.
 - Profile pictures if they fit the free plan.
 
