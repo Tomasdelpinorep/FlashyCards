@@ -6,7 +6,7 @@ Verify file and migration names before use. Update the status table when a relea
 
 | # | Release | Status |
 |---|---|---|
-| 1 | Daily goal and streak | in progress, branch `feature/daily-goal-streak` |
+| 1 | Daily goal and streak | built and tested, not deployed yet |
 | 2 | Leaderboard, names, pictures | open |
 | 3 | Push opt-in with a test button | open |
 | 4 | Daily reminder | open |

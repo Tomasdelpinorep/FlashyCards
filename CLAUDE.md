@@ -4,8 +4,9 @@ A German (en→de) flashcard PWA for the owner and two friends. Read this first;
 lives in `docs/`:
 
 - `docs/STATUS.md`: what is built and what is open. Start here.
-- `docs/DECISIONS.md`: why things are the way they are (answer checking, grading, themes, the
-  no-AI dictionary, alias collision rules…). Add a short section when you make a real decision.
+- `docs/DECISIONS.md`: a short index of why things are the way they are. The text is in
+  `docs/decisions/*.md`, one file per topic: **open only the one you need**. Add a short section there
+  (and its title in the index) when you make a real decision.
 - `docs/PLAN.md`: the original spec (milestones M1–M9, all done). `docs/DUPLICATES.md`: duplicate rules.
 - `docs/PLAN-SOCIAL.md`: goal, streak, leaderboard and notifications, release by release, with status.
 
