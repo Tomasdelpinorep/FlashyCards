@@ -53,10 +53,9 @@ Last updated: 2026-12-31
   "Name and picture" in Settings, `GET /leaderboard`, `PUT`/`DELETE /me/avatar`, `GET /avatars/:id`,
   migration 0009. Release 2 of 5.
 
-- **Push opt-in with a test button** (built on branch `push-opt-in`, not live; `DECISIONS.md` "Push notifications: opt-in
-  and test"): "Notifications" in Settings, `public/sw.js`, `/push` endpoints, migration 0010. Until the owner sets the
-  VAPID keys, Settings says "not set up yet". Release 3 of 5. Open: the owner's setup steps, the `/sw.js` check behind
-  Access, and a test on real phones. Next: daily reminder.
+- **Push opt-in with a test button** (live; `DECISIONS.md` "Push notifications: opt-in
+  and test"): "Notifications" in Settings, `public/sw.js`, `/push` endpoints, migration 0010. The VAPID keys
+  are set in production. Release 3 of 5. Open: the `/sw.js` check behind Access, and a test on real phones. Next: daily reminder.
 
 ## Next steps, in order
 1. Push the M8+M9 commit. It is committed on `main` but not pushed, and not deployed.

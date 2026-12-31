@@ -8,7 +8,7 @@ Verify file and migration names before use. Update the status table when a relea
 |---|---|---|
 | 1 | Daily goal and streak | done, live since 2026-12-31 |
 | 2 | Leaderboard, names, pictures | done, live since 2026-12-31 |
-| 3 | Push opt-in with a test button | built, not live |
+| 3 | Push opt-in with a test button | live since 2026-12-31; delivery to real phones not confirmed yet |
 | 4 | Daily reminder | open |
 | 5 | Out-of-words alert | open |
 
