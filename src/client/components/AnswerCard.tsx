@@ -11,12 +11,12 @@
  *   (lib/answerTiming.ts), which the answer then updates. Misses before the right answer lower it
  *   (one Hard, two typed Again) and the summary says so ("after 1 miss"). The card shows it ("Good · 2.1 s");
  *   "Change" opens the grade buttons, keys 1-4 override at any time, "I was right" means Good.
- * - Auto mode (Train only, `autoAdvance`; timings `times`, user settings): a correct card shows
- *   its grade for autoAdvanceMs, then moves on with it by itself (if the word is being read
- *   aloud, only autoAfterSpeechMs after it ends, at most AUTO_SPEECH_MAX_MS); any tap, key or
- *   "Change" on the card cancels that. An answer Auto mode showed by itself (autoRevealMs, below)
- *   gets autoReadMs to be read, then moves on the same way with its grade (Again).
- *   Wrong, typo and "Show answer" cards wait for Enter / Next as usual. An unanswered card shows
+ * - Auto mode (Train only, `autoAdvance`; timings `times`, user settings): every revealed card
+ *   moves on by itself with its grade, whatever revealed it: a correct one after autoAdvanceMs,
+ *   any other (wrong, typo, skipped, "Show answer", or shown by the countdown below) after
+ *   autoReadMs, as it needs reading. If the word is being read aloud, only autoAfterSpeechMs after
+ *   it ends, at most AUTO_SPEECH_MAX_MS. Any tap, key or "Change" on the revealed card cancels
+ *   that; the key or tap that revealed it does not, nor its repeats. An unanswered card shows
  *   its answer by itself after autoRevealMs (a bar fills along "Show answer"); the countdown
  *   pauses while typing or speaking (until PAUSE_MS after the last input) and while the page is
  *   hidden, and goes on from there.
@@ -36,7 +36,7 @@ import { isLanguageCode, LANGUAGES } from '../../shared/languages'
 import type { CardDTO } from '../../shared/schemas'
 import type { Grade } from '../../shared/srs'
 import { inputKind, loadCalibration, saveCalibration } from '../lib/answerTiming'
-import { AUTO_SPEECH_MAX_MS, autoTimes, shouldAutoAdvance, shouldAutoReveal, type AutoTimes } from '../lib/handsFree'
+import { AUTO_SPEECH_MAX_MS, autoTimes, shouldAutoReveal, type AutoTimes } from '../lib/handsFree'
 import { speak, speechFinished, stopSpeaking } from '../lib/tts'
 import { AnswerInput, PAUSE_MS, type AnswerResult } from './AnswerInput'
 import { AutoProgress, CardBack, CardFront, GradeButtons, GradeSummary, useGradeNames } from './StudyCard'
@@ -92,8 +92,7 @@ function reducedMotion(): boolean {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
-/** `byTimer`: Auto mode showed the answer by itself (no answer for autoRevealMs). */
-type Revealed = { result: AnswerResult | null; grade: Grade; byTimer: boolean }
+type Revealed = { result: AnswerResult | null; grade: Grade }
 
 /** The automatic grade of a result; the calibration then learns from it. */
 function autoGrade(result: AnswerResult | null, answerText: string, lang: string, articleRequired: boolean): Grade {
@@ -180,10 +179,10 @@ export function AnswerCard({
   const articleRequired = expected.isNoun && !!expected.article && isLanguageCode(lang) && LANGUAGES[lang].requireArticleForNouns
 
   const reveal = useCallback(
-    (result: AnswerResult | null, byTimer = false) => {
+    (result: AnswerResult | null) => {
       if (shownOnce.current) return
       shownOnce.current = true
-      setRevealed({ result, grade: autoGrade(result, result?.matched ?? expected.primary, lang, articleRequired), byTimer })
+      setRevealed({ result, grade: autoGrade(result, result?.matched ?? expected.primary, lang, articleRequired) })
       onReveal?.()
     },
     [onReveal, expected.primary, lang, articleRequired],
@@ -224,7 +223,7 @@ export function AnswerCard({
     if (!countingDown) return
     const left = revealLeft.current ?? revealMs
     const start = performance.now()
-    const t = setTimeout(() => revealRef.current(null, true), left)
+    const t = setTimeout(() => revealRef.current(null), left)
     return () => {
       clearTimeout(t)
       revealLeft.current = Math.max(0, left - (performance.now() - start))
@@ -267,10 +266,9 @@ export function AnswerCard({
     if (revealed) nextRef.current?.focus()
   }, [revealed])
 
-  const autoMoving =
-    !!revealed && settled && !changing && !held && shouldAutoAdvance(autoAdvance, revealed.result?.verdict ?? null, canGrade, revealed.byTimer)
+  const autoMoving = autoAdvance && canGrade && !!revealed && settled && !changing && !held
   /** How long the revealed card stays before Auto mode moves on (at least; speech can add to it). */
-  const autoWaitMs = revealed?.byTimer ? times.autoReadMs : times.autoAdvanceMs
+  const autoWaitMs = revealed?.result?.verdict === 'correct' ? times.autoAdvanceMs : times.autoReadMs
   const afterSpeechMs = times.autoAfterSpeechMs
 
   useEffect(() => {
@@ -295,10 +293,13 @@ export function AnswerCard({
   }, [autoMoving, revealed, leave, autoWaitMs, afterSpeechMs])
 
   // In Auto mode, any tap or key once the answer shows (even mid-flip) keeps the card on screen
-  // (a grade key or Next still moves on, by its own handler).
+  // (a grade key or Next still moves on, by its own handler). Not the repeats of a held key: that
+  // is still the press that revealed the card.
   useEffect(() => {
     if (!isRevealed || !autoAdvance || held) return
-    const hold = () => setHeld(true)
+    const hold = (e: Event) => {
+      if (!(e instanceof KeyboardEvent && e.repeat)) setHeld(true)
+    }
     window.addEventListener('pointerdown', hold, true)
     window.addEventListener('keydown', hold, true)
     return () => {
@@ -439,9 +440,9 @@ export function AnswerCard({
             className={btnPrimary}
             disabled={!canGrade}
             onClick={() => leave(revealed.grade)}
-            // Holding the Enter that showed the answer must not move on (a repeat clicks a focused button).
+            // Holding the Enter or Space that showed the answer must not move on (a repeat presses a focused button).
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && e.repeat) e.preventDefault()
+              if ((e.key === 'Enter' || e.key === ' ') && e.repeat) e.preventDefault()
             }}
           >
             {t.next} <span className="ml-2 text-xs font-normal">{t.enter}</span>

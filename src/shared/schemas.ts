@@ -34,7 +34,7 @@ export const UserSettingsSchema = z.object({
   uiLang: z.enum(UI_LANGUAGES),
   /** Auto mode: an unanswered card shows its answer after this long without typing or speech. */
   autoRevealMs: autoMs('autoRevealMs'),
-  /** Auto mode: after showing the answer by itself, time to read it before moving on. */
+  /** Auto mode: time to read the answer of a card not answered right (wrong, skipped, shown) before moving on. */
   autoReadMs: autoMs('autoReadMs'),
   /** Auto mode: a correct card moves on after this long. */
   autoAdvanceMs: autoMs('autoAdvanceMs'),

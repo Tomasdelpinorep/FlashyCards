@@ -5,7 +5,6 @@
  * just isn't remembered.
  */
 import { useSyncExternalStore } from 'react'
-import type { CheckResult } from '../../shared/answerCheck'
 import { DEFAULT_USER_SETTINGS, type UserSettings } from '../../shared/schemas'
 import type { UiLanguage } from '../../shared/languages'
 
@@ -96,14 +95,6 @@ export function useSwitch(s: Switch): boolean {
 export function micAfterEnd(emptyStreak: number, heard: boolean): { streak: number; action: 'retry' | 'pause' } {
   const streak = heard ? 0 : emptyStreak + 1
   return streak >= MIC_MAX_EMPTY ? { streak: 0, action: 'pause' } : { streak, action: 'retry' }
-}
-
-/**
- * Auto mode moves on by itself after a correct answer, or after an answer it showed by itself
- * (`byTimer`, once there was time to read it). A wrong answer or "Show answer" needs reading.
- */
-export function shouldAutoAdvance(auto: boolean, verdict: CheckResult['verdict'] | null, canGrade: boolean, byTimer = false): boolean {
-  return auto && canGrade && (verdict === 'correct' || byTimer)
 }
 
 /** Auto mode shows the answer by itself on an unanswered card the learner can grade, while the page is visible. */

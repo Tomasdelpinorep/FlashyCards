@@ -948,7 +948,10 @@ cards due *soonest*: the ones just graded Easy. Reviewing them days early barely
 User settings in ms (so they follow the account): `autoRevealMs` 10 s (3–60), `autoReadMs` 3 s
 (1–30), `autoAdvanceMs` 1 s (0.5–10), `autoAfterSpeechMs` 0.5 s (0–5). The show-answer countdown
 pauses while typing or speaking (until 1.5 s after the last input) instead of starting over. An
-answer Auto showed by itself moves on after `autoReadMs` with its grade (Again). Moving on also
+answer Auto showed by itself moves on after `autoReadMs` with its grade (Again). So does every other
+card that wasn't right (wrong, typo, skipped, "Show answer"): they used to wait for Next, which broke
+hands-free training at the first "skip" (owner: "Auto mode should always be auto mode"). A tap or key
+on the revealed card still holds it; the press that revealed it, or its repeats, doesn't. Moving on also
 waits for the read-aloud word to end (+`autoAfterSpeechMs`, at most 8 s), and the word is spoken
 once the flip has finished (speaking during the flip stuttered in desktop Chrome).
 
@@ -1118,8 +1121,8 @@ An outside UI review of every screen; the owner took all proposals but one (Home
 
 Enter on an empty answer box, or "skip" / "saltar" (typed + Enter, or said), skips the card.
 
-- **Skipping is "Show answer"**: the card flips, graded Again, and Enter moves on. No new grade and
-  no change to the queue or the server.
+- **Skipping is "Show answer"**: the card flips, graded Again, and Enter moves on (in Auto mode, by itself
+  after `autoReadMs`). No new grade and no change to the queue or the server.
 - **The answer is checked first** (`isSkipCommand`): on a card whose answer is "to skip", "skip" is
   the answer. It is the command only when the final check says plain wrong, and only as the whole
   input ("skip rope" is not). Both words work in every language: the recognizer listens in the
