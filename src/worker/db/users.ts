@@ -57,7 +57,7 @@ export async function upsertUser(db: D1Database, rawEmail: string, uiLang: UiLan
 export async function updateUser(
   db: D1Database,
   id: string,
-  patch: { displayName?: string | null; settings?: UserSettings; timezone?: string },
+  patch: { displayName?: string; settings?: UserSettings; timezone?: string },
   now = Date.now(),
 ): Promise<UserRow> {
   const sets: string[] = []
@@ -90,11 +90,12 @@ export function userSettings(row: UserRow): UserSettings {
   return parseSettings(UserSettingsSchema, DEFAULT_USER_SETTINGS, row.settings_json)
 }
 
-export function toUserDTO(row: UserRow): UserDTO {
+export function toUserDTO(row: UserRow, avatarUrl: string | null): UserDTO {
   return {
     id: row.id,
     email: row.email,
     displayName: row.display_name,
+    avatarUrl,
     settings: userSettings(row),
     timezone: row.timezone,
     createdAt: row.created_at,

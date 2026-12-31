@@ -2,6 +2,7 @@
 import { z } from 'zod'
 import { isTimezone } from './day'
 import type { CardContent } from './display'
+import { cleanDisplayName } from './displayName'
 import { DEFAULT_UI_LANGUAGE, LANGUAGE_CODES, UI_LANGUAGES } from './languages'
 import type { SrsFields } from './srs'
 
@@ -119,9 +120,22 @@ export function parseSettings<T extends Record<string, unknown>>(
 
 const DeckNameSchema = z.string().trim().min(1).max(60)
 
+const DisplayNameSchema = z
+  .string()
+  .max(200)
+  .transform((raw, ctx) => {
+    const name = cleanDisplayName(raw)
+    if (name !== null) return name
+    ctx.addIssue({ code: 'custom', message: 'Invalid name' })
+    return z.NEVER
+  })
+
+/** The largest profile picture accepted, in bytes. The app sends about 10 KB (client/lib/avatar.ts). */
+export const AVATAR_MAX_BYTES = 40_000
+
 export const UpdateMeSchema = z
   .object({
-    displayName: z.string().trim().max(60).nullable().optional(),
+    displayName: DisplayNameSchema.optional(),
     settings: UserSettingsSchema.partial().strict().optional(),
     /** The browser's IANA timezone; it decides where the user's days start and end. */
     timezone: z.string().max(64).refine(isTimezone, { message: 'Unknown timezone' }).optional(),
@@ -277,7 +291,9 @@ export type LearnQuery = z.infer<typeof LearnQuerySchema>
 export type UserDTO = {
   id: string
   email: string
+  /** Null until the user has chosen one (the app asks before anything else). */
   displayName: string | null
+  avatarUrl: string | null
   settings: UserSettings
   /** IANA name; null until the client has sent it. */
   timezone: string | null
@@ -302,6 +318,25 @@ export type ProgressResponse = {
   streak: number
   best: number
 }
+
+/** One person on GET /leaderboard. Everybody sees it: no email, user id, timezone or goal. */
+export type LeaderboardRow = {
+  /** Equal points share a rank (1, 1, 3). */
+  rank: number
+  name: string
+  avatarUrl: string | null
+  /** This month's points. */
+  points: number
+  /** Points since the person started, without the monthly restart. */
+  totalPoints: number
+  streak: number
+  /** Today's goal, on the person's own day. */
+  goalReached: boolean
+  isYou: boolean
+}
+
+/** `month`: 'YYYY-MM', on the requester's local day. */
+export type LeaderboardResponse = { month: string; rows: LeaderboardRow[] }
 
 export type CardRef = { id: string; display: string }
 

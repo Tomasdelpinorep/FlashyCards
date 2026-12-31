@@ -30,7 +30,7 @@ export async function signToken(
   return jwt.sign(overrides.key ?? privateKey)
 }
 
-type RequestOpts = { method?: string; token?: string; body?: unknown; host?: string; headers?: Record<string, string> }
+type RequestOpts = { method?: string; token?: string; body?: unknown; raw?: Uint8Array<ArrayBuffer>; host?: string; headers?: Record<string, string> }
 
 /**
  * `options.generator`: `null` for "no AI configured" (words come from the dictionary only, as in
@@ -61,13 +61,13 @@ export function setup(envOverrides: Partial<Bindings> = {}, options: { generator
     const init = {
       method: opts.method ?? 'GET',
       headers,
-      body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+      body: opts.body === undefined ? opts.raw : JSON.stringify(opts.body),
     }
     return app.request(url, init, env)
   }
 
   /** Request as `email` with a valid token. */
-  async function as(email: string, path: string, opts: { method?: string; body?: unknown; headers?: Record<string, string> } = {}) {
+  async function as(email: string, path: string, opts: Omit<RequestOpts, 'token'> = {}) {
     return request(path, { ...opts, token: await signToken(email) })
   }
 

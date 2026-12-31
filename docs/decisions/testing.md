@@ -66,6 +66,8 @@ What is tested, and why:
   once, and are only dropped on a permanent rejection.
 - **Daily goal and streak** (`test/worker/reviews.test.ts`, `test/shared/day.test.ts`): the day row is
   written in the review's batch, so a bug there would block saving reviews; and lost streaks hurt.
+- **Leaderboard** (`test/shared/score.test.ts`, `test/worker/leaderboard.test.ts`): the points rule, and that the
+  one read across users shows no email, id or stranger; pictures are own-only, small and JPEG.
 - **Auth and isolation** (`test/worker/auth.test.ts`): Access tokens, the allowlist (fails closed),
   `DEV_AUTH_EMAIL` only on localhost, another user's deck is invisible. The repo is public.
 - **Migrations** (`test/worker/migrations.test.ts`): all apply to an empty D1; the columns and

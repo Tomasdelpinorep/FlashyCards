@@ -18,6 +18,9 @@ export default async function globalSetup(config: FullConfig) {
     if (me.user.email !== 'e2e@example.com' || decks.length !== 1 || decks[0] !== 'German en->de') {
       throw new Error(`Unexpected first-run state: ${me.user.email} ${JSON.stringify(decks)} (is the e2e D1 state really fresh?)`)
     }
+    // The app asks for a name before anything else; the specs start past that screen.
+    const named = await ctx.patch('/api/me', { data: { displayName: 'Tester' } })
+    if (!named.ok()) throw new Error(`PATCH /api/me -> ${named.status()}`)
   } finally {
     await ctx.dispose()
   }

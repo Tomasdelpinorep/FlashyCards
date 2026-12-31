@@ -34,6 +34,9 @@ short section to the right file and its title here.
 ## [Daily goal and streak](decisions/goal-streak.md)
 - Daily goal and streak (2026-12)
 
+## [Leaderboard, names, pictures](decisions/leaderboard.md)
+- Leaderboard, names, pictures (2026-12)
+
 ## [Themes, languages, Home, logo, animations, phone layout](decisions/design.md)
 - Themes
 - App language (English / Español)

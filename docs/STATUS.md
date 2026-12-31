@@ -48,6 +48,11 @@ Last updated: 2026-12-31
   streak"): Today card on Home, a goal line on Train's end screen, "Daily goal" in Settings, `GET /progress`,
   migration 0008. Release 1 of 5; next: leaderboard, web push, daily reminder, out-of-words alert.
 
+- **Leaderboard, names, pictures** (branch `feature/leaderboard`, not pushed; `DECISIONS.md` "Leaderboard,
+  names, pictures"): `/leaderboard` from Home's Today card, a mandatory name asked before anything else,
+  "Name and picture" in Settings, `GET /leaderboard`, `PUT`/`DELETE /me/avatar`, `GET /avatars/:id`,
+  migration 0009. Release 2 of 5; next: web push opt-in.
+
 ## Next steps, in order
 1. Push the M8+M9 commit. It is committed on `main` but not pushed, and not deployed.
    - It covers card edit and suspend, the About page, the Settings toggles, the PWA manifest (no service worker), the QA fixes and the en→es check (`DECISIONS.md` "M8+M9").
@@ -57,9 +62,10 @@ Last updated: 2026-12-31
    run `npm run seed:sql`, commit, migrate. Applied seed migrations are never rewritten.
 
 ## Testing (`DECISIONS.md` "Testing policy")
-- **Vitest: 57 tests in 11 files, ~3 s.** FSRS scheduling (`test/shared/srs`), answer checking
+- **Vitest: 61 tests in 13 files, ~3 s.** FSRS scheduling (`test/shared/srs`), answer checking
   (`test/shared/answers`), the offline outbox (`test/client/outbox`), saving reviews, the daily goal and the Train
-  queue (`test/worker/reviews`), local days and streaks (`test/shared/day`), auth and user isolation (`auth`), migrations (`migrations`), one
+  queue (`test/worker/reviews`), local days and streaks (`test/shared/day`), points and names (`test/shared/score`), the
+  leaderboard and pictures (`leaderboard`), auth and user isolation (`auth`), migrations (`migrations`), one
   import happy path (`import`), the language switch (`language`), dictionary integrity (`dictionary`).
 - **Playwright: 2 specs, ~20 s** (mobile viewport): `study` (answer a card → saved on the server
   → still saved after a reload, plus one axe check) and `offline` (grades made offline sync once).

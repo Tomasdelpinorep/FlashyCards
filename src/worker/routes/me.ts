@@ -1,18 +1,21 @@
 import { Hono } from 'hono'
-import { UpdateMeSchema, type MeResponse } from '../../shared/schemas'
+import { bodyLimit } from 'hono/body-limit'
+import { AVATAR_MAX_BYTES, UpdateMeSchema, type MeResponse } from '../../shared/schemas'
+import { avatarUrl, deleteAvatar, getAvatarId, saveAvatar } from '../db/avatars'
 import { listDecks, toDeckDTO } from '../db/decks'
 import { dayStatement, progressUser } from '../db/progress'
-import { toUserDTO, updateUser, userSettings } from '../db/users'
+import { toUserDTO, updateUser, userSettings, type UserRow } from '../db/users'
 import type { AppEnv } from '../env'
 import { validate } from '../middleware/errors'
 import { switchAppLanguage } from '../services/switchLanguage'
 
+async function meResponse(db: D1Database, user: UserRow): Promise<MeResponse> {
+  const [decks, avatarId] = await Promise.all([listDecks(db, user.id), getAvatarId(db, user.id)])
+  return { user: toUserDTO(user, avatarUrl(avatarId)), decks: decks.map(toDeckDTO) }
+}
+
 export const meRoutes = new Hono<AppEnv>()
-  .get('/me', async (c) => {
-    const user = c.get('user')
-    const decks = await listDecks(c.env.DB, user.id)
-    return c.json({ user: toUserDTO(user), decks: decks.map(toDeckDTO) } satisfies MeResponse)
-  })
+  .get('/me', async (c) => c.json(await meResponse(c.env.DB, c.get('user'))))
   .patch('/me', validate('json', UpdateMeSchema), async (c) => {
     const user = c.get('user')
     const body = c.req.valid('json')
@@ -30,6 +33,19 @@ export const meRoutes = new Hono<AppEnv>()
       const now = Date.now()
       await dayStatement(c.env.DB, after, now, now)?.run()
     }
-    const decks = await listDecks(c.env.DB, user.id)
-    return c.json({ user: toUserDTO(updated), decks: decks.map(toDeckDTO) } satisfies MeResponse)
+    return c.json(await meResponse(c.env.DB, updated))
+  })
+  // The picture as the raw body, already cropped and shrunk by the browser (client/lib/avatar.ts).
+  .put('/me/avatar', bodyLimit({ maxSize: AVATAR_MAX_BYTES, onError: (c) => c.json({ error: 'too_large' }, 413) }), async (c) => {
+    if (c.req.header('Content-Type') !== 'image/jpeg') return c.json({ error: 'unsupported_type' }, 415)
+    const data = await c.req.arrayBuffer()
+    if (data.byteLength > AVATAR_MAX_BYTES) return c.json({ error: 'too_large' }, 413)
+    // The header is only a claim: a JPEG starts with FF D8 FF.
+    const [a, b, d] = new Uint8Array(data)
+    if (a !== 0xff || b !== 0xd8 || d !== 0xff) return c.json({ error: 'unsupported_type' }, 415)
+    return c.json({ avatarUrl: avatarUrl(await saveAvatar(c.env.DB, c.get('user').id, data)) }, 200)
+  })
+  .delete('/me/avatar', async (c) => {
+    await deleteAvatar(c.env.DB, c.get('user').id)
+    return c.json({ avatarUrl: null }, 200)
   })

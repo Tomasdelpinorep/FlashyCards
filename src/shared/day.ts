@@ -54,6 +54,11 @@ export function addDays(day: string, n: number): string {
   return toDay(Date.parse(day) + n * DAY_MS)
 }
 
+/** Days from `a` to `b`; negative when `b` is earlier. */
+export function daysBetween(a: string, b: string): number {
+  return (Date.parse(b) - Date.parse(a)) / DAY_MS
+}
+
 /** When `day` starts. A clock change makes a day 23 or 25 h long, so the offset is looked up on both sides. */
 function dayStart(day: string, timezone: string): number {
   const midnight = Date.parse(day)

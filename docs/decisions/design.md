@@ -203,7 +203,7 @@ An outside UI review of every screen; the owner took all proposals but one (Home
   `[data-more]` mask), so a long card doesn't look cut off.
 - **Blue accent**: Light and Dark use the logo's blue for primary buttons and switches (blue-700 on
   white, blue-300 with near-black text in dark; both pass AA). The other themes keep theirs.
-- **Settings order**: Study options, session size, Theme, Language, Install, deck settings, Decks,
+- **Settings order**: Study options, session size, Name and picture, Theme, Language, Install, deck settings, Decks,
   then Auto mode timings (folded), the signed-in email, How to and About.
 - **How-to**: a three-step Quick start at the top; every section is a folded `<details>`
   (`Disclosure` in ui.tsx).
