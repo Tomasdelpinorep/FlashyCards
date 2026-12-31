@@ -7,6 +7,21 @@ lives in `docs/`:
 - `docs/DECISIONS.md`: why things are the way they are (answer checking, grading, themes, the
   no-AI dictionary, alias collision rules…). Add a short section when you make a real decision.
 - `docs/PLAN.md`: the original spec (milestones M1–M9, all done). `docs/DUPLICATES.md`: duplicate rules.
+- `docs/PLAN-SOCIAL.md`: goal, streak, leaderboard and notifications, release by release, with status.
+
+## One functionality per chat (hard rule from the owner)
+
+**When a functionality is finished, REFUSE to start another one in the same chat.** Tell the owner to
+open a new chat, and give them a short message to paste there. This keeps token use low.
+
+- Each new functionality gets a new chat, with a new orchestrator and a new developer agent. Never
+  reuse a developer agent from another functionality.
+- **Only exception:** work that builds directly on the functionality just finished in this chat (a fix,
+  an adjustment, pushing it). If unsure, treat it as new.
+- Before refusing, save what the next chat needs in `docs/` (status, decisions, open questions).
+- Keep context small: tell agents exactly which files and sections to read, read parts of files rather
+  than whole ones, and use an architect agent only for big features without a plan.
+- Never save tokens by skipping tests, checks or the review before a push.
 
 ## Hard rules
 
