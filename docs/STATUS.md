@@ -44,11 +44,11 @@ Last updated: 2026-12-31
   colour bar and five memory-strength groups (New, Weak, Needs practice, Strong, Mastered) instead of six tiles;
   one "Learn new · N" button (all ready new words, safe to leave midway); How-to link at the bottom.
 
-- **Daily goal and streak** (branch `feature/daily-goal-streak`, not pushed; `DECISIONS.md` "Daily goal and
+- **Daily goal and streak** (live; `DECISIONS.md` "Daily goal and
   streak"): Today card on Home, a goal line on Train's end screen, "Daily goal" in Settings, `GET /progress`,
-  migration 0008. Release 1 of 5; next: leaderboard, web push, daily reminder, out-of-words alert.
+  migration 0008. Release 1 of 5; next: web push, daily reminder, out-of-words alert.
 
-- **Leaderboard, names, pictures** (branch `feature/leaderboard`, not pushed; `DECISIONS.md` "Leaderboard,
+- **Leaderboard, names, pictures** (live; `DECISIONS.md` "Leaderboard,
   names, pictures"): `/leaderboard` from Home's Today card, a mandatory name asked before anything else,
   "Name and picture" in Settings, `GET /leaderboard`, `PUT`/`DELETE /me/avatar`, `GET /avatars/:id`,
   migration 0009. Release 2 of 5; next: web push opt-in.
